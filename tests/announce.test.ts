@@ -445,4 +445,171 @@ describe('announce function', () => {
       expect(announcer.textContent).toBe('Only once');
     });
   });
+
+  describe('modal dialogs and custom containers', () => {
+    const REGISTRATION_DELAY = 100;
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    const mockModalDialogs = (dialogs: HTMLElement[]) => {
+      const originalQuerySelectorAll = document.querySelectorAll.bind(document);
+      return jest.spyOn(document, 'querySelectorAll').mockImplementation((selector: string) => {
+        if (selector === 'dialog:modal') {
+          return dialogs as unknown as NodeListOf<Element>;
+        }
+        return originalQuerySelectorAll(selector);
+      });
+    };
+
+    test('creates the live region inside an explicit container option', () => {
+      const modal = document.createElement('div');
+      document.body.appendChild(modal);
+
+      const announcer = announce('Modal opened', 'polite', { container: modal });
+
+      expect(announcer.parentElement).toBe(modal);
+      expect(announcer.textContent).toBe('');
+
+      jest.advanceTimersByTime(REGISTRATION_DELAY);
+      expect(announcer.textContent).toBe('Modal opened');
+    });
+
+    test('moves an existing region into a custom container and waits for re-registration', () => {
+      announce('Before modal');
+      jest.advanceTimersByTime(REGISTRATION_DELAY);
+      const announcer = document.getElementById('announce-this')!;
+      expect(announcer.parentElement).toBe(document.body);
+      expect(announcer.textContent).toBe('Before modal');
+
+      const modal = document.createElement('div');
+      document.body.appendChild(modal);
+
+      // Move before the 500ms clear timer from the previous announcement fires
+      jest.advanceTimersByTime(200);
+      const moved = announce('Inside modal', 'assertive', { container: modal });
+
+      expect(moved).toBe(announcer);
+      expect(moved.parentElement).toBe(modal);
+      expect(moved.getAttribute('aria-live')).toBe('assertive');
+      expect(moved.textContent).toBe('');
+
+      jest.advanceTimersByTime(REGISTRATION_DELAY - 1);
+      expect(moved.textContent).toBe('');
+
+      jest.advanceTimersByTime(1);
+      expect(moved.textContent).toBe('Inside modal');
+
+      // The cancelled 500ms timer from 'Before modal' must not clear 'Inside modal' early
+      jest.advanceTimersByTime(250);
+      expect(moved.textContent).toBe('Inside modal');
+    });
+
+    test('writes synchronously on subsequent announcements in the same container', () => {
+      const modal = document.createElement('div');
+      document.body.appendChild(modal);
+
+      announce('First in modal', 'polite', { container: modal });
+      jest.advanceTimersByTime(REGISTRATION_DELAY);
+
+      const spy = jest.spyOn(window, 'setTimeout');
+      const announcer = announce('Second in modal', 'polite', { container: modal });
+
+      expect(announcer.parentElement).toBe(modal);
+      expect(announcer.textContent).toBe('Second in modal');
+      expect(spy.mock.calls.map((call) => call[1])).not.toContain(REGISTRATION_DELAY);
+    });
+
+    test('moves the region back to document.body when container is omitted later', () => {
+      const modal = document.createElement('div');
+      document.body.appendChild(modal);
+
+      announce('Inside modal', 'polite', { container: modal });
+      jest.advanceTimersByTime(REGISTRATION_DELAY);
+
+      const announcer = announce('Back in body');
+      expect(announcer.parentElement).toBe(document.body);
+      expect(announcer.textContent).toBe('');
+
+      jest.advanceTimersByTime(REGISTRATION_DELAY);
+      expect(announcer.textContent).toBe('Back in body');
+    });
+
+    test('restarts the registration delay if the container changes mid-wait', () => {
+      const modal = document.createElement('div');
+      document.body.appendChild(modal);
+
+      announce('In body');
+      jest.advanceTimersByTime(REGISTRATION_DELAY - 40);
+
+      const moved = announce('In modal', 'polite', { container: modal });
+      expect(moved.parentElement).toBe(modal);
+
+      // Original timer deadline passes without writing
+      jest.advanceTimersByTime(40);
+      expect(moved.textContent).toBe('');
+
+      jest.advanceTimersByTime(60);
+      expect(moved.textContent).toBe('In modal');
+    });
+
+    test('automatically places the live region inside the topmost open native modal dialog', () => {
+      const outer = document.createElement('dialog');
+      const inner = document.createElement('dialog');
+      document.body.appendChild(outer);
+      document.body.appendChild(inner);
+      mockModalDialogs([outer, inner]);
+
+      const announcer = announce('Nested modal message');
+
+      expect(announcer.parentElement).toBe(inner);
+      expect(announcer.textContent).toBe('');
+
+      jest.advanceTimersByTime(REGISTRATION_DELAY);
+      expect(announcer.textContent).toBe('Nested modal message');
+    });
+
+    test('moves the region into an open modal dialog and back to body after it closes', () => {
+      const dialog = document.createElement('dialog');
+      document.body.appendChild(dialog);
+      let openModals: HTMLElement[] = [];
+      mockModalDialogs(openModals);
+
+      const announcer = announce('Page message');
+      jest.advanceTimersByTime(REGISTRATION_DELAY);
+      expect(announcer.parentElement).toBe(document.body);
+      expect(announcer.textContent).toBe('Page message');
+
+      // Modal opens
+      openModals.push(dialog);
+      announce('Dialog message');
+      expect(announcer.parentElement).toBe(dialog);
+      expect(announcer.textContent).toBe('');
+      jest.advanceTimersByTime(REGISTRATION_DELAY);
+      expect(announcer.textContent).toBe('Dialog message');
+
+      // Modal closes (remains in DOM as closed <dialog>)
+      openModals.length = 0;
+      announce('After close');
+      expect(announcer.parentElement).toBe(document.body);
+      expect(announcer.textContent).toBe('');
+      jest.advanceTimersByTime(REGISTRATION_DELAY);
+      expect(announcer.textContent).toBe('After close');
+    });
+
+    test('prefers an explicit container over an open native modal dialog', () => {
+      const dialog = document.createElement('dialog');
+      const custom = document.createElement('div');
+      document.body.appendChild(dialog);
+      document.body.appendChild(custom);
+      mockModalDialogs([dialog]);
+
+      const announcer = announce('Explicit wins', 'polite', { container: custom });
+      expect(announcer.parentElement).toBe(custom);
+
+      jest.advanceTimersByTime(REGISTRATION_DELAY);
+      expect(announcer.textContent).toBe('Explicit wins');
+    });
+  });
 });

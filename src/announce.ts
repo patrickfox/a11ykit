@@ -1,5 +1,17 @@
 type Manners = 'polite' | 'assertive';
 
+export interface AnnounceOptions {
+  /**
+   * Element to append the live region to. Defaults to the topmost open native
+   * modal `<dialog>` (`dialog:modal`), or `document.body` when none is open.
+   *
+   * Pass a custom modal element when the rest of the page is made `inert`
+   * (for example with `ariaHide()`), since only native modal dialogs can be
+   * detected automatically.
+   */
+  container?: HTMLElement;
+}
+
 const ANNOUNCER_ID = 'announce-this';
 const ANNOUNCER_STYLE =
   'position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden;';
@@ -40,13 +52,37 @@ const CLEAR_DELAY = 500;
  * one delayed by 100ms, which is below the perceptual threshold for speech
  * onset and is paid once per page session.
  *
- * Only the first announcement waits. Once the region is registered every
- * later call writes synchronously.
+ * Only the first announcement (or the first after moving the region to a
+ * different container) waits. Once the region is registered in its current
+ * container every later call writes synchronously.
  */
 const REGISTRATION_DELAY = 100;
 
 const isValidManners = (value: any): value is Manners => {
   return value === 'polite' || value === 'assertive';
+};
+
+/**
+ * Returns the topmost open native modal `<dialog>`, if any.
+ *
+ * When a modal dialog is open via `showModal()`, everything outside it in the
+ * document — including `document.body` — becomes inert and leaves the
+ * accessibility tree, so a live region attached to `document.body` is silent.
+ */
+const getActiveModalDialog = (): HTMLElement | null => {
+  try {
+    const modals = document.querySelectorAll('dialog:modal');
+    if (modals.length > 0) {
+      return modals[modals.length - 1] as HTMLElement;
+    }
+  } catch {
+    // Environments without :modal selector support (e.g. older browsers, jsdom).
+  }
+  return null;
+};
+
+const resolveContainer = (container?: HTMLElement): HTMLElement => {
+  return container ?? getActiveModalDialog() ?? document.body;
 };
 
 /**
@@ -81,6 +117,21 @@ let pending: { message: string; manners: Manners } | null = null;
  */
 let registered: HTMLElement | null = null;
 
+const resetState = (): void => {
+  registered = null;
+  pending = null;
+  lastMessage = null;
+  markerApplied = false;
+  if (clearTimer) {
+    clearTimeout(clearTimer);
+    clearTimer = null;
+  }
+  if (registrationTimer) {
+    clearTimeout(registrationTimer);
+    registrationTimer = null;
+  }
+};
+
 const applyMessage = (announcer: HTMLElement, message: string, manners: Manners): void => {
   // Alternate, rather than always append: two repeats in a row would otherwise
   // both end in the marker and be identical to each other again.
@@ -103,8 +154,13 @@ const writeMessage = (announcer: HTMLElement, message: string, manners: Manners)
   applyMessage(announcer, message, manners);
 };
 
-export const announce = (message: string, manners?: string): HTMLElement => {
+export const announce = (
+  message: string,
+  manners?: string,
+  options?: AnnounceOptions
+): HTMLElement => {
   const validManners: Manners = isValidManners(manners) ? manners : 'polite';
+  const targetContainer = resolveContainer(options?.container);
 
   let announcer = document.getElementById(ANNOUNCER_ID) as HTMLElement | null;
 
@@ -115,16 +171,18 @@ export const announce = (message: string, manners?: string): HTMLElement => {
     // Set before insertion so the region enters the accessibility tree already
     // marked live, rather than being upgraded a moment later.
     announcer.setAttribute('aria-live', validManners);
-    document.body.appendChild(announcer);
+    targetContainer.appendChild(announcer);
 
-    registered = null;
-    pending = null;
-    lastMessage = null;
-    markerApplied = false;
-    if (registrationTimer) {
-      clearTimeout(registrationTimer);
-      registrationTimer = null;
-    }
+    resetState();
+  } else if (announcer.parentElement !== targetContainer) {
+    // Moving the region into or out of a modal re-inserts it in a new subtree
+    // of the accessibility tree, so clear stale text/timers and wait for
+    // registration again before writing.
+    announcer.textContent = '';
+    announcer.setAttribute('aria-live', validManners);
+    targetContainer.appendChild(announcer);
+
+    resetState();
   }
 
   if (registered === announcer) {

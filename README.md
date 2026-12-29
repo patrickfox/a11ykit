@@ -166,18 +166,20 @@ Certain scenarios merit focus management:
 
 ---
 
-### `announce(message, manners?)`
+### `announce(message, manners?, options?)`
 
 Announce any message to screen readers users
 
 **Parameters:**
 - `message: string` - The message to announce. Inserted as text, so markup in the string is read literally rather than rendered — safe to pass user- or server-supplied content.
 - `manners?: 'polite' | 'assertive'` - Announcement priority (default: 'polite')
+- `options?: AnnounceOptions` - Optional configuration:
+  - `container?: HTMLElement` - Element to attach the live region to. Defaults to the topmost open native modal `<dialog>` (`dialog:modal`), or `document.body` when none is open. Pass your custom modal element here when hiding the rest of the page with `inert` / `ariaHide()`.
 
 **Returns:** `HTMLElement` - The announcer element
 
 **Behavior:**
-- Creates or reuses a single `#announce-this` element
+- Creates or reuses a single `#announce-this` element, automatically placing or moving it inside an open native modal `<dialog>` (or `options.container`) so announcements stay in the accessibility tree while the rest of the page is inert
 - Temporarily sets `aria-live="off"` then back to specified value for reliable announcements
 - Automatically clears announcements after 500ms
 - Delays the **first** announcement of a page session by 100ms, so the live
