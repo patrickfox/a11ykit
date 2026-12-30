@@ -32,7 +32,8 @@
     "test:ci": "jest --coverage --watchAll=false",
     "test:manual": "npm run build:only && node scripts/serve-harness.mjs",
     "prepublishOnly": "npm run test:ci && npm run build:only",
-    "test:manual:serve": "node scripts/serve-harness.mjs"
+    "test:manual:serve": "node scripts/serve-harness.mjs",
+    "build:site": "npm run build:only && npm test && node scripts/build-site.mjs"
   },
   "author": "Patrick Fox <accessibilityfox@gmail.com>",
   "license": "MIT",

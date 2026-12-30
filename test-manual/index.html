@@ -16,6 +16,11 @@
       --card: #1e2126; --accent: #7aa9f0; --pass: #6ede9e; --fail: #ff8f8f;
       --hear: #6ede9e; --not: #ff8f8f; --sandbox: #262a31;
     }
+    /* Nothing styles links, so they fall back to the browser's default blue
+       and visited purple — both unreadable on this background. White reads
+       against every surface the page uses; the underline is what keeps them
+       distinct from body text now that the two are a similar brightness. */
+    a, a:visited { color: #fff; }
   }
   * { box-sizing: border-box; }
   body {
@@ -77,6 +82,9 @@
   .note { border-left: 3px solid var(--accent); background: var(--sandbox); padding: .6rem .8rem;
           border-radius: 0 6px 6px 0; font-size: .9rem; margin: .75rem 0; }
   .note strong { display: block; margin-bottom: .2rem; }
+  /* #issue-hint is only ever focused programmatically, and programmatic focus
+     does not reliably match :focus-visible. */
+  #issue-hint:focus { outline: 3px solid var(--accent); outline-offset: 2px; }
 
   footer.actions { position: sticky; bottom: 0; background: var(--bg); border-top: 2px solid var(--line);
                    padding: .8rem 0; margin-top: 2.5rem; display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
@@ -155,8 +163,10 @@
   <span id="tally">No results recorded yet.</span>
   <button type="button" id="btn-report">Generate markdown report</button>
   <button type="button" class="secondary" id="btn-copy">Copy report</button>
+  <button type="button" class="secondary" id="btn-issue">File as GitHub issue</button>
   <button type="button" class="secondary" id="btn-reset">Reset results</button>
 </footer>
+<p id="issue-hint" class="note" tabindex="-1" hidden></p>
 <label for="report" class="visually-hidden">Markdown report</label>
 <textarea id="report" hidden readonly></textarea>
 
@@ -167,6 +177,119 @@ import { access, announce, ariaHide, ariaUnhide, prefersReducedMotion, watchRedu
   from '../dist/a11ykit.esm.js';
 
 const STORE = 'a11ykit-harness-v1';
+
+/* ------------------------------------------------------------------ *
+ * Modal dialog helpers.
+ *
+ * Used only by the modal group at the end of CASES. They live here so each
+ * case stays readable as one scenario rather than one scenario plus its
+ * scaffolding.
+ * ------------------------------------------------------------------ */
+const ANNOUNCER_ID = 'announce-this';
+
+/**
+ * Removes the shared live region.
+ *
+ * announce() recreates it on the next call, and resets its own registration
+ * state when it does because it compares the region by identity. This is how a
+ * case asks for the lazy-creation path instead of the already-registered one.
+ */
+const dropAnnouncer = () => {
+  document.getElementById(ANNOUNCER_ID)?.remove();
+};
+
+/**
+ * Places a bare live region inside `host`.
+ *
+ * Built here rather than written into a case's sandbox markup, because
+ * harness-smoke.test.ts asserts no region exists before a test is run and
+ * harness-sync.test.ts forbids aria-live in this file's source. Neither needs
+ * an exemption: announce() sets aria-live itself when it adopts an element it
+ * did not create, so this stays a plain div.
+ *
+ * Any existing region is removed first. Two elements sharing an id is invalid,
+ * and getElementById would then resolve by document order — which would let
+ * these cases pass for a reason that has nothing to do with what they test.
+ */
+const placeAnnouncerIn = (host) => {
+  dropAnnouncer();
+  const region = document.createElement('div');
+  region.id = ANNOUNCER_ID;
+  region.setAttribute(
+    'style',
+    'position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden;'
+  );
+  host.append(region);
+  return region;
+};
+
+/**
+ * Opens a native modal and wires the buttons inside it.
+ *
+ * The harness's own action buttons are outside the dialog, so showModal()
+ * blocks them: anything the tester needs to do while the dialog is open has to
+ * be reachable from within it. Handlers are assigned rather than added, so
+ * reopening the dialog does not stack a second one and announce twice.
+ *
+ * onClose runs for the Close button and for Esc alike, which is where a case
+ * puts any cleanup it owes the cases after it.
+ */
+const openModal = (sb, onTrigger, onClose) => {
+  const dialog = sb.querySelector('dialog');
+  dialog.querySelector('[data-trigger]').onclick = onTrigger;
+  dialog.querySelector('[data-close]').onclick = () => dialog.close();
+  dialog.onclose = onClose || null;
+  dialog.showModal();
+  return dialog;
+};
+
+/**
+ * Opens the non-native modal pattern: an element marked up as a dialog, with
+ * the rest of the app hidden from assistive technology by hand.
+ *
+ * Still what most modal implementations ship. The difference that matters here
+ * is what gets hidden — authors mark their app root, not every child of
+ * <body> — so a region appended to <body> by announce() generally sits outside
+ * the hidden subtree rather than inside it. Nothing is inert either, so unlike
+ * the native cases the harness's own controls stay usable throughout.
+ */
+const openFauxModal = (sb, onTrigger, hideBackground = true) => {
+  const panel = sb.querySelector('[data-panel]');
+  const background = sb.querySelector('[data-app]');
+  const trigger = panel.querySelector('[data-trigger]');
+  // hideBackground false leaves aria-modal as the only thing marking this a
+  // modal, which is what separates the two variables the aria-hidden cases
+  // change together.
+  if (hideBackground) background.setAttribute('aria-hidden', 'true');
+  panel.hidden = false;
+  trigger.onclick = onTrigger;
+  panel.querySelector('[data-close]').onclick = () => closeFauxModal(sb);
+  trigger.focus();
+  return panel;
+};
+
+const closeFauxModal = (sb) => {
+  sb.querySelector('[data-app]').removeAttribute('aria-hidden');
+  sb.querySelector('[data-panel]').hidden = true;
+};
+
+/** Markup shared by the native dialog cases. */
+const MODAL_SANDBOX =
+  '<p>The dialog is closed until you open it.</p>'
+  + '<dialog><h3>Sign in</h3>'
+  + '<p><label>Email <input type="email" autocomplete="off"></label></p>'
+  + '<p><button type="button" data-trigger>Submit</button> '
+  + '<button type="button" data-close>Close</button></p></dialog>';
+
+/** Markup shared by the aria-hidden cases. */
+const FAUX_MODAL_SANDBOX =
+  '<div data-app><p>Background page content.</p>'
+  + '<button type="button">A background button</button></div>'
+  + '<div data-panel role="dialog" aria-modal="true" aria-label="Sign in" hidden'
+  + ' style="border:1px solid var(--line);border-radius:6px;padding:.6rem;margin-top:.5rem">'
+  + '<h3>Sign in</h3><p><label>Email <input type="email" autocomplete="off"></label></p>'
+  + '<p><button type="button" data-trigger>Submit</button> '
+  + '<button type="button" data-close>Close</button></p></div>';
 
 /* ------------------------------------------------------------------ *
  * Test cases.
@@ -437,6 +560,160 @@ const CASES = [
         sb.querySelector('[data-cls]').textContent = String(document.body.classList.contains('prm'));
       }
     }]
+  },
+
+  /* ------------------------------------------------------------------ *
+   * announce() with a modal dialog open.
+   *
+   * announce() appends its region to document.body. showModal() puts
+   * everything outside the dialog into the blocked-by-a-modal state, so the
+   * region a message lands in is exactly the part of the page the browser has
+   * taken away from the screen reader. A form inside a modal announcing its
+   * own validation errors is the ordinary case, which is what makes this worth
+   * measuring rather than reasoning about.
+   *
+   * Appended at the end rather than filed with the other announce() cases, so
+   * the existing numbering does not shift under reports already filed against
+   * it. The group heading differs, so this is not the duplicate-group mistake
+   * described in the README.
+   * ------------------------------------------------------------------ */
+  {
+    id: 'modal-region-outside',
+    api: 'announce',
+    group: 'announce() with a modal dialog open',
+    title: 'A region created before the modal is announced from inside it',
+    do: 'Click “Prime the region” and listen. Then click “Open modal”, and in the dialog click “Submit”. Listen, then close the dialog and record your result.',
+    hear: 'The priming message first, then “Email address is required” while the dialog is open.',
+    not: 'Hearing the priming message but nothing from inside the dialog. The region was already in the accessibility tree, so a failure here is the modal blocking it rather than the registration delay.',
+    note: 'Record the result after closing the dialog. showModal() blocks the rest of the page, the verdict radios included.',
+    sandbox: MODAL_SANDBOX,
+    actions: [
+      { label: 'Prime the region', run: () => announce('Region ready') },
+      {
+        label: 'Open modal',
+        run: (sb) => openModal(sb, () => announce('Email address is required', 'assertive'))
+      }
+    ]
+  },
+  {
+    id: 'modal-first-announce',
+    api: 'announce',
+    group: 'announce() with a modal dialog open',
+    title: 'The first announce() of the session, made while a modal is open',
+    do: 'Reload the page first for the strictest result. Click “Open modal (no region yet)”, then click “Submit” in the dialog. Listen, then close the dialog and record.',
+    hear: '“Password must be at least 8 characters”.',
+    not: 'Silence. With no region yet, announce() creates one in document.body — inside the area the dialog has blocked — and writes to it 100ms later. Neither step happens anywhere the screen reader can see.',
+    note: 'The button removes any existing region first, so lazy creation is reproduced even if an earlier case already made one. Reloading before you run it is stricter still, because the screen reader has then never seen a region on this page at all.',
+    sandbox: MODAL_SANDBOX,
+    actions: [{
+      label: 'Open modal (no region yet)',
+      run: (sb) => {
+        dropAnnouncer();
+        openModal(sb, () => announce('Password must be at least 8 characters', 'assertive'));
+      }
+    }]
+  },
+  {
+    id: 'modal-recovery',
+    api: 'announce',
+    group: 'announce() with a modal dialog open',
+    title: 'Announcements still work after the modal closes',
+    do: 'Run the case above first and close its dialog. Then click “Announce after close”.',
+    hear: '“Your changes have been saved”.',
+    not: 'Silence. announce() marks the region registered once its 100ms timer fires, whether or not the region was reachable when it did. If that happened behind a modal, every later call writes synchronously against a region that never registered, and one dialog leaves the page silent for the rest of the session.',
+    actions: [{ label: 'Announce after close', run: () => announce('Your changes have been saved') }]
+  },
+  {
+    id: 'modal-region-inside',
+    api: 'announce',
+    group: 'announce() with a modal dialog open',
+    title: 'A region placed inside the dialog is announced',
+    do: 'Click “Open modal with region inside”, then click “Submit” in the dialog. Listen, then close the dialog and record.',
+    hear: '“Card number is not valid”.',
+    not: 'Silence. This is the control. If the earlier cases fail and this one passes, where the region sits is the whole problem. If this fails too, something other than the blocked background is suppressing live regions while a modal is open.',
+    note: 'announce() adopts an existing #announce-this instead of creating its own, so placing that element inside the dialog is a workaround available today with no change to the library. This case decides whether it is one worth documenting. The region is removed again when the dialog closes, so it does not follow the cases after this one.',
+    sandbox: MODAL_SANDBOX,
+    actions: [{
+      label: 'Open modal with region inside',
+      run: (sb) => {
+        placeAnnouncerIn(sb.querySelector('dialog'));
+        openModal(
+          sb,
+          () => announce('Card number is not valid', 'assertive'),
+          // A closed dialog is display:none, so leaving the region in it would
+          // hide the shared region from every case that runs after this one.
+          () => dropAnnouncer()
+        );
+      }
+    }]
+  },
+  {
+    id: 'modal-ariahidden-outside',
+    api: 'announce',
+    group: 'announce() with a modal dialog open',
+    title: 'aria-hidden background, region outside the hidden subtree',
+    do: 'Click “Open faux modal”, then click “Submit” in the panel. Listen, then close the panel and record.',
+    hear: '“Postcode is not recognised”.',
+    not: 'Silence. The hidden subtree is the app root, and announce() appends its region to document.body as a sibling of it, so nothing here should be covering the region.',
+    note: 'This is the pattern most modal libraries still ship: role="dialog" with aria-modal, and aria-hidden applied to the app root by hand, rather than a native dialog. Nothing is blocked, so the buttons above stay usable while the panel is open. If this passes while the native cases fail, the native dialog is the dangerous one and this pattern is accidentally safe.',
+    sandbox: FAUX_MODAL_SANDBOX,
+    actions: [{
+      label: 'Open faux modal',
+      run: (sb) => {
+        dropAnnouncer();
+        openFauxModal(sb, () => announce('Postcode is not recognised', 'assertive'));
+      }
+    }]
+  },
+  {
+    id: 'modal-ariahidden-inside',
+    api: 'announce',
+    group: 'announce() with a modal dialog open',
+    title: 'aria-hidden background, region inside the hidden subtree',
+    do: 'Click “Open faux modal (region in background)”, then click “Submit” in the panel and listen. Then click “Reveal background and announce again” and listen a second time.',
+    hear: 'Nothing the first time, then “Phone number is required” after the background is revealed.',
+    not: 'Hearing the first announcement, which would mean aria-hidden on an ancestor is not suppressing the region. Hearing neither is also a failure: the region should recover once the background is revealed.',
+    note: 'Containment is what decides this, not the dialog. An author who follows the workaround above and puts the region inside their app root loses announcements the moment that root is hidden — which also catches portalled dialogs and anything that hides <body> wholesale.',
+    sandbox: FAUX_MODAL_SANDBOX,
+    actions: [
+      {
+        label: 'Open faux modal (region in background)',
+        run: (sb) => {
+          placeAnnouncerIn(sb.querySelector('[data-app]'));
+          openFauxModal(sb, () => announce('Phone number is required', 'assertive'));
+        }
+      },
+      {
+        label: 'Reveal background and announce again',
+        secondary: true,
+        run: (sb) => {
+          closeFauxModal(sb);
+          // The region is registered by now, so this write would be
+          // synchronous. Give the accessibility tree the same beat the
+          // registration delay allows, or the message races the aria-hidden
+          // removal and a pass reads as a failure.
+          setTimeout(() => announce('Phone number is required', 'assertive'), 100);
+        }
+      }
+    ]
+  },
+  {
+    id: 'modal-ariamodal-only',
+    api: 'announce',
+    group: 'announce() with a modal dialog open',
+    title: 'aria-modal with nothing hidden, region outside the dialog',
+    do: 'Click “Open dialog (aria-modal only)”, then click “Submit” in the panel. Listen, then close the panel and record.',
+    hear: '“Security code is incorrect”.',
+    not: 'Silence. Nothing is hidden and nothing is inert here. The only thing marking this a modal is aria-modal="true" on the panel, so a failure means that attribute alone is enough to put a region in document.body out of reach.',
+    note: 'This separates the two things the aria-hidden case changes at once. aria-hidden cannot affect a region that is not inside its subtree, which leaves aria-modal as the suspect by elimination — this measures it directly instead of inferring it. If this fails, modality itself is the problem and neither the native nor the ARIA pattern is a way around it.',
+    sandbox: FAUX_MODAL_SANDBOX,
+    actions: [{
+      label: 'Open dialog (aria-modal only)',
+      run: (sb) => {
+        dropAnnouncer();
+        openFauxModal(sb, () => announce('Security code is incorrect', 'assertive'), false);
+      }
+    }]
   }
 ];
 
@@ -523,7 +800,13 @@ function renderCase(c) {
     reset.className = 'secondary';
     reset.textContent = 'Reset region';
     reset.disabled = blocked;
-    reset.addEventListener('click', () => { sb.innerHTML = c.sandbox; });
+    reset.addEventListener('click', () => {
+      // An open modal would take the page down with it: innerHTML drops the
+      // dialog, and the tester is left on a page whose controls are still
+      // blocked with nothing left to close.
+      for (const d of sb.querySelectorAll('dialog[open]')) d.close();
+      sb.innerHTML = c.sandbox;
+    });
     controls.append(reset);
   }
 
@@ -616,6 +899,73 @@ document.getElementById('btn-reset').addEventListener('click', () => {
   for (const k of Object.keys(results)) delete results[k];
   saveResults();
   location.reload();
+});
+
+/* ------------------------------------------------------------------ *
+ * Filing a run as a GitHub issue.
+ *
+ * Deployed publicly, most runs come from people who have not cloned the repo
+ * and have nowhere obvious to send a result. Prefilling the issue turns "paste
+ * this markdown somewhere" into one click and carries the environment fields
+ * and library version along, which is most of what makes a screen reader
+ * report actionable rather than a report of a mystery.
+ * ------------------------------------------------------------------ */
+const ISSUE_NEW = 'https://github.com/patrickfox/a11ykit/issues/new';
+
+// GitHub rejects overlong prefill URLs and the real ceiling varies by browser
+// and proxy. Stay well under any of them, then fall back to the clipboard
+// rather than sending a tester to an error page with their run lost.
+const MAX_ISSUE_URL = 6000;
+
+const issueHint = document.getElementById('issue-hint');
+
+// Not a live region, deliberately: harness-sync.test.ts forbids one, because
+// anything this page announces is indistinguishable from A11yKit's own output
+// and would contaminate every case after it. Moving focus reads the message
+// without turning the harness into a second speaker.
+function showIssueHint(html) {
+  issueHint.innerHTML = html;
+  issueHint.hidden = false;
+  issueHint.focus();
+}
+
+function issueTitle() {
+  const at = env['env-at'] || 'unrecorded screen reader';
+  const browser = env['env-browser'] || 'unrecorded browser';
+  const failed = CASES.filter((c) => results[c.id]?.verdict === 'fail').length;
+  const summary = failed ? `${failed} failed` : 'all recorded cases passed';
+  return `Harness run — ${summary}: ${at} / ${browser}`;
+}
+
+document.getElementById('btn-issue').addEventListener('click', async () => {
+  if (!CASES.some((c) => results[c.id]?.verdict)) {
+    showIssueHint('Record at least one result before filing an issue.');
+    return;
+  }
+
+  const body = buildReport();
+  const url = `${ISSUE_NEW}?title=${encodeURIComponent(issueTitle())}`
+    + `&body=${encodeURIComponent(body)}`;
+
+  const ta = document.getElementById('report');
+  ta.value = body;
+
+  if (url.length <= MAX_ISSUE_URL) {
+    issueHint.hidden = true;
+    window.open(url, '_blank', 'noopener');
+    return;
+  }
+
+  ta.hidden = false;
+  const blank = `<a href="${ISSUE_NEW}" target="_blank" rel="noopener">open a blank issue</a>`;
+  try {
+    await navigator.clipboard.writeText(body);
+    showIssueHint(`This run is too long to prefill, so it has been copied to your `
+      + `clipboard instead. ${blank} and paste it.`);
+  } catch {
+    showIssueHint(`This run is too long to prefill. Copy the report below, then `
+      + `${blank} and paste it.`);
+  }
 });
 
 function buildReport() {
