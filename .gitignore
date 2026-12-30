@@ -4,6 +4,9 @@ node_modules
 # Build output
 dist/
 
+# Assembled harness site (scripts/build-site.mjs)
+public/
+
 # Test coverage
 coverage/
 

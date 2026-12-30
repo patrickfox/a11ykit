@@ -38,6 +38,56 @@ page load, so a reload you did not ask for would silently invalidate it — and 
 unexpected reload is disruptive when a screen reader is mid-sentence. After
 changing the library, run `npm run build:only` and reload the page yourself.
 
+## Publishing it
+
+The harness also builds as a standalone static site, so someone who has not
+cloned the repo can run it. That is the point of publishing it: when a new
+screen reader version breaks something, a reporter can be pointed at a URL
+rather than at a clone and a build step.
+
+```bash
+npm run build:site
+```
+
+That builds the bundle, runs the full suite, then assembles `public/` — the
+harness, `dist/a11ykit.esm.js`, and a `package.json` carrying only the name and
+version the page reads. The host runs the same command, so **a deploy fails if
+any test fails**, `harness-sync` included. The page cannot go out covering a
+version of the API it has fallen behind.
+
+The output mirrors the repo's layout instead of flattening the harness to the
+web root. The page loads `../dist/a11ykit.esm.js`, and `harness-sync.test.ts`
+asserts that exact path — rewriting it here would mean editing the test whose
+job is to prove the page runs against the shipped artifact. `vercel.json`
+rewrites `/` onto `/test-manual/index.html` instead. A URL's `..` clamps at the
+root, so the relative paths resolve to `/dist/` and `/package.json` whether the
+page is served at `/` or at `/test-manual/`.
+
+The initialization rig is **not** published. It is a research instrument rather
+than a test, it deliberately does not import the library, and the bug it
+investigates is fixed and shipped — publishing it invites runs whose results no
+longer map to anything. Set `INCLUDE_RESEARCH_RIG` in `scripts/build-site.mjs`
+to change that. While it is excluded, the build rewrites the link to it on the
+main page to point at the source on GitHub, and fails loudly if the surrounding
+prose changes enough that the rewrite stops matching.
+
+### Sending a run back
+
+**File as GitHub issue** opens a new issue prefilled with the report, titled
+with the screen reader, the browser, and how many cases failed. The environment
+fields and the library version travel with it, which is most of what separates
+an actionable screen reader report from a description of a mystery.
+
+A long run can exceed the URL length GitHub accepts. Above a conservative
+ceiling the button copies the report to the clipboard and links to a blank issue
+instead, rather than sending the tester to an error page with their run lost. A
+full 17-case run with short notes is about 3KB, well inside the limit.
+
+The button adds no live region, and it must not. `harness-sync.test.ts` forbids
+one anywhere on this page, because anything the harness announces is
+indistinguishable from A11yKit's own output. Messages are surfaced by moving
+focus to them instead.
+
 ## Testing from a VM or a second machine
 
 Cross-screen-reader testing usually means Windows for NVDA and JAWS, so the
@@ -312,6 +362,65 @@ Like the initialization rig, it implements each strategy inline and does not
 import the library; *Replace* copies how `src/announce.ts` writes once its
 region is registered. Unlike that rig, it is published with the site, because
 the question it asks is still open.
+
+## announce() inside a modal dialog
+
+`announce()` appends its live region to `document.body`. A modal dialog puts
+everything outside itself beyond reach of assistive technology, so the region a
+message lands in is exactly the part of the page the modal has taken away. A
+form inside a modal announcing its own validation errors is the ordinary case,
+which is what makes this worth measuring rather than reasoning about.
+
+Group 6 covers it. 6.1 to 6.4 use a native `<dialog>` opened with
+`showModal()`, where the browser enforces the blocking. 6.5 to 6.7 use the
+`role="dialog" aria-modal="true"` pattern most modal libraries still ship,
+where the author does it by hand.
+
+| Case | Chromium macOS / VO | WebKit macOS / VO | Chrome Win 11 / NVDA | Chrome Win 11 / JAWS |
+|---|---|---|---|---|
+| 6.1 Region created before the modal | **silent** | — | — | — |
+| 6.2 First `announce()` while modal open | **silent** | — | — | — |
+| 6.3 Announce after the modal closes | spoke | — | — | — |
+| 6.4 Region placed inside the dialog | spoke | — | — | — |
+| 6.5 `aria-hidden` background, region outside it | **silent** | — | — | — |
+| 6.6 `aria-hidden` background, region inside it | silent, then spoke once revealed | — | — | — |
+| 6.7 `aria-modal` only, nothing hidden | not yet run | — | — | — |
+
+One pairing so far: VoiceOver on macOS with Brave. The environment fields were
+left empty on that run, so the exact versions are not recorded.
+
+**A region in `document.body` is not announced while a modal is open, and the
+same region inside the dialog is.** 6.1 is the tightest evidence: the priming
+message was heard and the message from inside the dialog was not, same region
+and same call, with nothing changed but the modal.
+
+**This is not a native `<dialog>` problem.** 6.5 failed too, and `aria-hidden`
+cannot explain that one — the region sits in `document.body`, outside the
+subtree that was hidden, and `aria-hidden` does not affect non-descendants.
+That leaves `aria-modal="true"`, which is specified to make assistive
+technology treat everything outside the dialog as unavailable. 6.7 exists to
+confirm it directly rather than by elimination; until it has been run, read 6.5
+as "something about the ARIA modal pattern" rather than as a named attribute.
+
+**6.3 passing rules out the worse version of this bug.** `announce()` marks the
+region registered once its 100ms timer fires, whether or not the region was
+reachable when it did, so a single modal could in principle have left the page
+silent for the rest of the session. It does not. The region is suppressed while
+the modal is up and recovers on its own afterwards.
+
+### The workaround, and its limit
+
+`announce()` adopts an existing `#announce-this` instead of creating its own, so
+placing that element inside the dialog works today with no change to the
+library. That is what 6.4 measures. 6.6 is the limit: a region inside a subtree
+the author later hides goes silent again. Containment decides this, not the
+dialog.
+
+Nothing is fixed in the library yet. The planned fix is `document.ariaNotify()`
+where the browser supports it, which Part 3 of the burst rig heard with both
+kinds of modal open on VoiceOver with Brave. Moving the region into the open
+modal was considered and rejected. The remaining pairings still need a run; see
+[#34](https://github.com/patrickfox/a11ykit/issues/34).
 
 ## Browsers without inert
 

@@ -476,7 +476,8 @@ src/
 └── index.ts               # Main exports
 
 scripts/
-└── serve-harness.mjs      # Dependency-free server for the manual harness
+├── serve-harness.mjs      # Dependency-free server for the manual harness
+└── build-site.mjs         # Assembles the public harness site into public/
 
 tests/
 ├── access.test.ts         # Focus management tests
@@ -490,6 +491,8 @@ tests/
 test-manual/               # Manual screen reader harness
 ├── index.html             # Test cases, run against dist/
 └── README.md              # How to run it, and what to record
+
+vercel.json                # Static host config for the public harness site
 
 dist/                      # Built files
 ├── a11ykit.esm.js        # ES Module (modern)
