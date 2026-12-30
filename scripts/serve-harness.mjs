@@ -91,6 +91,7 @@ The harness pages live under /test-manual/:
 
   ${ENTRY}                       main harness
   ${ENTRY}announce-init.html     live region initialization rig
+  ${ENTRY}announce-burst.html    announcement burst rig
 `;
 
 const server = createServer(async (req, res) => {
@@ -162,6 +163,7 @@ server.once('listening', () => {
 
     ${url}
     ${url}announce-init.html   (live region initialization rig)
+    ${url}announce-burst.html  (announcement burst rig)
 ${lanLines}
   Turn your screen reader on before you start, and work top to bottom —
   the first case is only valid on a fresh page load.
