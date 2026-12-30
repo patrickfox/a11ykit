@@ -12,6 +12,12 @@ on:
 
 jobs:
   claude-review:
+    # Dependabot PRs run with Dependabot's secrets, not the repository's Actions
+    # secrets, so CLAUDE_CODE_OAUTH_TOKEN is empty and the review fails without
+    # running. Keyed on the PR author rather than github.actor, which is whoever
+    # triggered this run and changes if a person pushes to the branch.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+
     # Optional: Filter by PR author
     # if: |
     #   github.event.pull_request.user.login == 'external-contributor' ||
