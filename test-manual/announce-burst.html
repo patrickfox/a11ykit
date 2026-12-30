@@ -1,0 +1,998 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11yKit — announcement burst rig</title>
+<style>
+  :root {
+    --bg: #fbfbfa; --fg: #1a1a1a; --muted: #5c5c5c; --line: #d8d8d4;
+    --card: #fff; --accent: #1a56b8; --pass: #1c6b3c; --fail: #a01b1b;
+    --sandbox: #f2f4f8; --warn: #8a5a00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181c; --fg: #e8e8e6; --muted: #a0a0a0; --line: #33363d;
+      --card: #1e2126; --accent: #7aa9f0; --pass: #6ede9e; --fail: #ff8f8f;
+      --sandbox: #262a31; --warn: #e0b050;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0 1rem 4rem; background: var(--bg); color: var(--fg);
+         font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  .wrap { max-width: 60rem; margin: 0 auto; }
+  header.page { padding: 2rem 0 1rem; border-bottom: 2px solid var(--line); }
+  h1 { font-size: 1.45rem; margin: 0 0 .3rem; }
+  .sub { color: var(--muted); margin: 0; font-size: .95rem; }
+  h2 { font-size: 1.1rem; margin: 2.25rem 0 .5rem; padding-bottom: .3rem; border-bottom: 1px solid var(--line); }
+  h3 { font-size: .98rem; margin: 0 0 .4rem; }
+  a { color: var(--accent); }
+
+  fieldset.env { border: 1px solid var(--line); border-radius: 8px; margin: 1.1rem 0;
+                 padding: .7rem 1rem .9rem; background: var(--card); }
+  fieldset.env legend { font-weight: 600; padding: 0 .4rem; font-size: .9rem; }
+  .env-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .7rem; }
+  .env-grid label { display: block; font-size: .78rem; color: var(--muted); margin-bottom: .2rem; }
+  .env-grid input { width: 100%; padding: .38rem .5rem; border: 1px solid var(--line); border-radius: 5px;
+                    background: var(--bg); color: var(--fg); font: inherit; font-size: .88rem; }
+
+  .note { border-left: 3px solid var(--accent); background: var(--sandbox);
+          padding: .65rem .85rem; border-radius: 0 6px 6px 0; font-size: .92rem; margin: 1rem 0; }
+  .note.warn { border-left-color: var(--warn); }
+  .note strong { display: block; margin-bottom: .2rem; }
+
+  .active-test { border: 2px solid var(--accent); border-radius: 8px; background: var(--card);
+                 padding: 1.1rem 1.2rem; margin: 1.25rem 0; }
+  .active-test .label { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em;
+                        font-weight: 700; color: var(--accent); margin-bottom: .3rem; }
+  .active-test p { margin: .4rem 0; font-size: .93rem; }
+  .mech { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .82rem;
+          background: var(--sandbox); padding: .5rem .7rem; border-radius: 5px; margin: .6rem 0;
+          white-space: pre-wrap; }
+
+  .steps { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0; align-items: center; }
+  button { font: inherit; font-size: .9rem; padding: .45rem .9rem; border-radius: 6px;
+           border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+  button.secondary { background: transparent; color: var(--accent); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  fieldset.verdict { border: 0; padding: .7rem 0 0; margin: .7rem 0 0; border-top: 1px solid var(--line); }
+  fieldset.verdict legend { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em;
+                            font-weight: 700; color: var(--muted); }
+  .vrow { display: flex; flex-wrap: wrap; gap: .5rem 1.1rem; align-items: center; margin: .35rem 0; }
+  .vrow > span.q { font-size: .9rem; min-width: 13rem; }
+  .vrow label { font-size: .9rem; display: inline-flex; align-items: center; gap: .3rem; cursor: pointer; }
+
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; margin-top: .6rem; }
+  th, td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid var(--line); }
+  th { font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  td.r-pass { color: var(--pass); font-weight: 600; }
+  td.r-fail { color: var(--fail); font-weight: 600; }
+  td.r-warn { color: var(--warn); font-weight: 600; }
+  tr.current { background: var(--sandbox); }
+  td button { padding: .2rem .55rem; font-size: .8rem; }
+
+  textarea { width: 100%; min-height: 14rem; margin-top: .8rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+             font-size: .8rem; padding: .7rem; border: 1px solid var(--line); border-radius: 6px;
+             background: var(--card); color: var(--fg); }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88em;
+         background: var(--sandbox); padding: .1em .35em; border-radius: 3px; }
+  .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.5rem;
+             padding-top: 1rem; border-top: 2px solid var(--line); }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+                     overflow: hidden; clip: rect(0 0 0 0); border: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="page">
+  <h1>Announcement burst rig</h1>
+  <p class="sub">
+    Finds out what happens when several <code>announce()</code> calls land close together,
+    and which delivery strategy gets every message spoken. <a href="./">← main harness</a>
+  </p>
+</header>
+
+<div class="note warn">
+  <strong>One test per page load</strong>
+  Selecting a test reloads the page so it starts with fresh live regions and no leftover
+  timers. The regions are created at load, well before you click, so registration delay
+  is not a factor in anything here. Fire each test once, record what you heard, then pick
+  the next one.
+</div>
+
+<div class="note">
+  <strong>This page does not import the library</strong>
+  Each strategy is implemented inline, because the point is to choose one before changing
+  <code>src/announce.ts</code>. <em>Replace</em> is a faithful copy of how the shipped
+  code writes once its region is registered: set <code>aria-live</code>, replace
+  <code>textContent</code>, clear 500ms after the last write.
+</div>
+
+<fieldset class="env">
+  <legend>Environment</legend>
+  <div class="env-grid">
+    <div><label for="env-at">Screen reader</label><input id="env-at" placeholder="VoiceOver"></div>
+    <div><label for="env-browser">Browser + version</label><input id="env-browser" placeholder="Safari 26"></div>
+    <div><label for="env-os">OS</label><input id="env-os" placeholder="macOS 26"></div>
+    <div><label for="env-rate">Speech rate</label><input id="env-rate" placeholder="default"></div>
+  </div>
+  <p style="font-size:.85rem;color:var(--muted);margin:.6rem 0 0">
+    Results are stored per browser. Speech rate matters here more than anywhere else in the
+    harness: Part 1 relies on the first message still being spoken when the second arrives,
+    which a fast rate can defeat. Use your screen reader's default rate if you can, and
+    record it either way.
+  </p>
+</fieldset>
+
+<main>
+  <div class="note">
+    <strong>ariaNotify() rows</strong>
+    The <em>ariaNotify</em> strategies use no live region: each message is sent with
+    <code>document.ariaNotify()</code>, straight to the accessibility API. They sit in the same
+    tables as the live region strategies so the two can be compared on one run. They are
+    disabled in a browser that does not implement it. <em>high</em> priority is meant to
+    interrupt, so a cut-off there is the expected result, not a failure.
+  </div>
+
+  <section>
+    <h2>Part 1 — Does the screen reader queue polite speech?</h2>
+    <p style="font-size:.93rem">
+      The whole case for a library-side queue rests on this. If a screen reader already
+      waits to finish a polite message before speaking the next, the library only has to
+      make sure each message arrives as its own change — it never has to guess how long
+      speech takes.
+    </p>
+    <p style="font-size:.93rem">
+      Each test writes a <strong>long</strong> message, then a short one
+      <strong>one second later</strong> — long after the first write has registered, but
+      while the first message is still being spoken. Listen for whether the first message
+      finishes.
+    </p>
+    <table id="t-part1"><thead><tr>
+      <th>Strategy</th><th>Result</th><th></th>
+    </tr></thead><tbody></tbody></table>
+  </section>
+
+  <section>
+    <h2>Part 2 — Which strategy survives a burst?</h2>
+    <p style="font-size:.93rem">
+      Each test sends three short messages in quick succession — either all in the same
+      task (0ms apart) or 50ms apart, the way a component re-rendering in response to one
+      click tends to. Record each message you heard <strong>completely</strong>, and
+      whether they came in order.
+    </p>
+    <div class="mech">One:   "One: item added to cart."
+Two:   "Two: cart total is forty dollars."
+Three: "Three: free shipping unlocked."</div>
+    <table id="t-part2"><thead><tr>
+      <th>Strategy</th><th>Gap</th><th>Heard</th><th>Order</th><th></th>
+    </tr></thead><tbody></tbody></table>
+  </section>
+
+  <section>
+    <h2>Part 3 — Does ariaNotify() reach the screen reader while a modal is open?</h2>
+    <p style="font-size:.93rem">
+      Issue #34: a live region in <code>document.body</code> is not announced while a modal
+      is open, because the modal puts it out of reach. <code>ariaNotify()</code> needs no
+      region, but it is always called <em>on</em> something — the document or an element —
+      and a browser may drop a notification whose element the modal has made unreachable.
+      These tests find out which call target still speaks.
+    </p>
+    <p style="font-size:.93rem">
+      Open the modal, press <strong>Submit</strong> inside it, listen, then close it.
+      <strong>Record the result after closing</strong>: a native modal blocks the rest of
+      the page, the verdict buttons included. Every message uses <code>high</code>
+      priority, matching the <code>assertive</code> calls in the main harness's modal cases.
+    </p>
+    <table id="t-part3"><thead><tr>
+      <th>Modal</th><th>Call target</th><th>Result</th><th></th>
+    </tr></thead><tbody></tbody></table>
+  </section>
+
+  <div id="active"></div>
+</main>
+
+<div class="actions">
+  <button type="button" id="btn-report">Generate report</button>
+  <button type="button" class="secondary" id="btn-copy">Copy</button>
+  <button type="button" class="secondary" id="btn-reset">Reset all results</button>
+</div>
+<label for="report" class="visually-hidden">Markdown report</label>
+<textarea id="report" hidden readonly></textarea>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORE = 'a11ykit-announce-burst-v1';
+  var REGION_STYLE = 'position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden;';
+  var CLEAR_DELAY = 500;
+
+  /* ---------------------------------------------------------------- *
+   * Regions. Created only by the active test's setup, at page load.
+   * ---------------------------------------------------------------- */
+  function makeRegion(id) {
+    var el = document.createElement('div');
+    el.id = id;
+    el.setAttribute('style', REGION_STYLE);
+    el.setAttribute('aria-live', 'polite');
+    document.body.appendChild(el);
+    return el;
+  }
+
+  /* Each region gets its own clear timer, as the shipped code has for its one. */
+  function scheduleClear(el) {
+    if (el._clear) clearTimeout(el._clear);
+    el._clear = window.setTimeout(function () { el.textContent = ''; el._clear = null; }, CLEAR_DELAY);
+  }
+
+  /* Faithful copy of applyMessage() in src/announce.ts for a registered region
+   * and distinct messages (the repeat marker never applies here). */
+  function replaceWrite(el, message) {
+    el.setAttribute('aria-live', 'polite');
+    el.textContent = message;
+    scheduleClear(el);
+  }
+
+  function appendWrite(el, message) {
+    var line = document.createElement('div');
+    line.textContent = message;
+    el.appendChild(line);
+    scheduleClear(el);
+  }
+
+  /* Joins messages arriving within `windowMs` of the first, then hands the
+   * combined string to `write` once. The first message waits out the window:
+   * writing it immediately would let the rest interrupt it. */
+  function coalescer(windowMs, write) {
+    var buffer = [], timer = null;
+    return function (m) {
+      buffer.push(m);
+      if (timer === null) {
+        timer = window.setTimeout(function () {
+          timer = null;
+          var text = buffer.join(' ');
+          buffer = [];
+          write(text);
+        }, windowMs);
+      }
+    };
+  }
+
+  /* ariaNotify() has no region: the message goes straight to the platform
+   * accessibility API. It is called on document, the page-level context, so
+   * nothing about where an element sits in the tree can affect the result. */
+  var HAS_NOTIFY = typeof document.ariaNotify === 'function';
+  function notify(message, priority) {
+    document.ariaNotify(message, { priority: priority });
+  }
+
+  /* ---------------------------------------------------------------- *
+   * Strategies. setup() runs at page load and returns send(message).
+   * ---------------------------------------------------------------- */
+  var STRATEGIES = {
+    replace: {
+      label: 'Replace (shipped)',
+      mech: 'one region; each message replaces textContent\nregion cleared 500ms after the last write',
+      setup: function () {
+        var a = makeRegion('announce-this');
+        return function (m) { replaceWrite(a, m); };
+      }
+    },
+    noclear: {
+      label: 'Replace, never cleared',
+      mech: 'one region; each message replaces textContent\nthe region is NOT emptied, so the second write is the only change',
+      setup: function () {
+        var a = makeRegion('announce-this');
+        return function (m) { a.textContent = m; };
+      }
+    },
+    append: {
+      label: 'Append',
+      mech: 'one region; each message appended as its own child element\nregion emptied 500ms after the last append',
+      setup: function () {
+        var a = makeRegion('announce-this');
+        return function (m) { appendWrite(a, m); };
+      }
+    },
+    second: {
+      label: 'Separate region per message',
+      mech: 'two regions; first message to A, second to B\nneither region is ever overwritten by the other',
+      setup: function () {
+        var regions = [makeRegion('announce-a'), makeRegion('announce-b')];
+        var i = 0;
+        return function (m) { replaceWrite(regions[i++ % 2], m); };
+      }
+    },
+    alternate: {
+      label: 'Alternate two regions',
+      mech: 'two regions, round-robin: One -> A, Two -> B, Three -> A\nso Three replaces One if it is still there',
+      setup: function () {
+        var regions = [makeRegion('announce-a'), makeRegion('announce-b')];
+        var i = 0;
+        return function (m) { replaceWrite(regions[i++ % 2], m); };
+      }
+    },
+    spaced: {
+      label: 'Spaced queue (250ms)',
+      mech: 'one region, replace writes, but a JS queue releases them\nat least 250ms apart; the first goes out immediately',
+      setup: function () {
+        var a = makeRegion('announce-this');
+        var queue = [], busy = false;
+        function release() {
+          if (!queue.length) { busy = false; return; }
+          replaceWrite(a, queue.shift());
+          window.setTimeout(release, 250);
+        }
+        return function (m) {
+          queue.push(m);
+          if (!busy) { busy = true; release(); }
+        };
+      }
+    },
+    coalesce: {
+      label: 'Coalesce (150ms window)',
+      mech: 'one region; messages arriving within 150ms of the first\nare joined with a space and written once',
+      setup: function () {
+        var a = makeRegion('announce-this');
+        return coalescer(150, function (text) { replaceWrite(a, text); });
+      }
+    },
+    notify: {
+      label: 'ariaNotify — normal', needsNotify: true,
+      mech: 'no live region at all\neach message: document.ariaNotify(message, { priority: "normal" })',
+      setup: function () {
+        return function (m) { notify(m, 'normal'); };
+      }
+    },
+    notifyHigh: {
+      label: 'ariaNotify — high', needsNotify: true,
+      mech: 'no live region at all\neach message: document.ariaNotify(message, { priority: "high" })\nhigh is meant to interrupt, so being cut off here is expected',
+      setup: function () {
+        return function (m) { notify(m, 'high'); };
+      }
+    },
+    notifyCoalesce: {
+      label: 'ariaNotify — normal, coalesced (150ms)', needsNotify: true,
+      mech: 'messages arriving within 150ms of the first are joined,\nthen sent once with document.ariaNotify(text, { priority: "normal" })',
+      setup: function () {
+        return coalescer(150, function (text) { notify(text, 'normal'); });
+      }
+    }
+  };
+
+  /* Takes a test. A test runs a strategy, or (Part 3) declares needsNotify itself. */
+  function supported(test) {
+    var needs = test.strategy ? STRATEGIES[test.strategy].needsNotify : test.needsNotify;
+    return !needs || HAS_NOTIFY;
+  }
+
+  /* ---------------------------------------------------------------- *
+   * Tests
+   * ---------------------------------------------------------------- */
+  var LONG = 'First message. This sentence is deliberately long, so that the second ' +
+    'message arrives while it is still being spoken. Listen for whether it finishes.';
+  var SHORT = 'Second message.';
+
+  var QUEUE_TESTS = ['replace', 'noclear', 'append', 'second', 'notify', 'notifyHigh'].map(function (s) {
+    return { id: 'q-' + s, strategy: s };
+  });
+
+  var BURST = ['One: item added to cart.', 'Two: cart total is forty dollars.', 'Three: free shipping unlocked.'];
+  var BURST_TESTS = [];
+  ['replace', 'append', 'alternate', 'spaced', 'coalesce', 'notify', 'notifyHigh', 'notifyCoalesce'].forEach(function (s) {
+    [0, 50].forEach(function (gap) {
+      BURST_TESTS.push({ id: 'b-' + s + '-' + gap, strategy: s, gap: gap });
+    });
+  });
+
+  /* ---------------------------------------------------------------- *
+   * Part 3 — announcing while a modal is open.
+   *
+   * Two modal shapes, as in the main harness's group 6: a native <dialog>
+   * opened with showModal(), where the browser makes the rest of the page
+   * inert, and the role="dialog" aria-modal="true" pattern with aria-hidden on
+   * the app root, where the author does it by hand.
+   *
+   * target(sandbox) returns the node ariaNotify() is called on. The region
+   * row is the live region control, so the comparison with issue #34 is made
+   * within one run rather than against a report from another day.
+   * ---------------------------------------------------------------- */
+  var MODAL_TESTS = [
+    {
+      id: 'm-native-region', modal: 'native', label: 'Live region in document.body (shipped)',
+      needsNotify: false, message: 'Email address is required.',
+      mech: 'control: the issue #34 setup, using no ariaNotify\nassertive live region created in document.body at page load\nSubmit: region.textContent = message',
+      setup: function () {
+        // Assertive, as group 6 announces, so this matches the reports filed on #34.
+        var a = makeRegion('announce-this');
+        a.setAttribute('aria-live', 'assertive');
+        return function (m) { a.textContent = m; scheduleClear(a); };
+      }
+    },
+    {
+      id: 'm-native-document', modal: 'native', label: 'document',
+      needsNotify: true, message: 'Password must be at least 8 characters.',
+      mech: 'native <dialog>, showModal()\nSubmit: document.ariaNotify(message, { priority: "high" })',
+      target: function () { return document; }
+    },
+    {
+      id: 'm-native-outside', modal: 'native', label: 'Element outside the dialog',
+      needsNotify: true, message: 'Card number is not valid.',
+      mech: 'native <dialog>, showModal()\nSubmit: <p> in the inert background .ariaNotify(message, { priority: "high" })',
+      target: function (sb) { return sb.querySelector('[data-outside]'); }
+    },
+    {
+      id: 'm-native-inside', modal: 'native', label: 'The dialog element',
+      needsNotify: true, message: 'Postcode is not recognised.',
+      mech: 'native <dialog>, showModal()\nSubmit: dialog.ariaNotify(message, { priority: "high" })',
+      target: function (sb) { return sb.querySelector('dialog'); }
+    },
+    {
+      id: 'm-native-after', modal: 'native', label: 'document, after the dialog closes',
+      needsNotify: true, message: 'Your changes have been saved.', after: true,
+      mech: 'native <dialog>, showModal(), then closed\nSubmit inside the dialog does nothing\n"Announce after close" (outside): document.ariaNotify(message, { priority: "high" })',
+      target: function () { return document; }
+    },
+    {
+      id: 'm-aria-document', modal: 'aria', label: 'document',
+      needsNotify: true, message: 'Phone number is required.',
+      mech: 'role="dialog" aria-modal="true", aria-hidden on the app root\nSubmit: document.ariaNotify(message, { priority: "high" })',
+      target: function () { return document; }
+    },
+    {
+      id: 'm-aria-hidden', modal: 'aria', label: 'Element inside the aria-hidden background',
+      needsNotify: true, message: 'Security code is incorrect.',
+      mech: 'role="dialog" aria-modal="true", aria-hidden on the app root\nSubmit: <p> inside the hidden app root .ariaNotify(message, { priority: "high" })',
+      target: function (sb) { return sb.querySelector('[data-outside]'); }
+    },
+    {
+      id: 'm-aria-inside', modal: 'aria', label: 'The dialog element',
+      needsNotify: true, message: 'Expiry date is in the past.',
+      mech: 'role="dialog" aria-modal="true", aria-hidden on the app root\nSubmit: panel.ariaNotify(message, { priority: "high" })',
+      target: function (sb) { return sb.querySelector('[role="dialog"]'); }
+    }
+  ];
+  var MODAL_NAMES = { native: 'Native <dialog>', aria: 'aria-modal pattern' };
+
+  var QUEUE_OPTIONS = [
+    ['queued', 'First finished, then second'],
+    ['cut', 'First cut off, then second'],
+    ['first', 'Only the first'],
+    ['second', 'Only the second'],
+    ['none', 'Neither']
+  ];
+  var QUEUE_TEXT = {
+    queued: 'queued', cut: 'interrupted', first: 'second lost', second: 'first lost', none: 'silent'
+  };
+
+  /* ---------------------------------------------------------------- *
+   * Persistence
+   * ---------------------------------------------------------------- */
+  function load() {
+    try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { return {}; }
+  }
+  function save() {
+    try { localStorage.setItem(STORE, JSON.stringify(results)); } catch (e) { /* private mode */ }
+  }
+  var results = load();
+
+  var ENV_KEY = STORE + '-env';
+  var env = {};
+  try { env = JSON.parse(localStorage.getItem(ENV_KEY)) || {}; } catch (e) { env = {}; }
+  ['env-at', 'env-browser', 'env-os', 'env-rate'].forEach(function (id) {
+    var input = document.getElementById(id);
+    input.value = env[id] || '';
+    input.addEventListener('input', function () {
+      env[id] = input.value;
+      try { localStorage.setItem(ENV_KEY, JSON.stringify(env)); } catch (e) { /* private mode */ }
+    });
+  });
+
+  var activeId = new URLSearchParams(location.search).get('t');
+  function goTo(id) { location.search = id ? '?t=' + encodeURIComponent(id) : ''; }
+
+  /* ---------------------------------------------------------------- *
+   * Summaries shared by the tables and the report
+   * ---------------------------------------------------------------- */
+  function heardCount(r) {
+    if (!r || !r.heard) return null;
+    return r.heard.filter(Boolean).length;
+  }
+  /* A burst passes only if all three were heard completely and in order. */
+  function burstVerdict(r) {
+    var n = heardCount(r);
+    if (n === null) return null;
+    if (n === 3 && r.order === 'in' && !r.cut) return 'pass';
+    if (n === 0) return 'fail';
+    return 'partial';
+  }
+  function heardText(r) {
+    var n = heardCount(r);
+    if (n === null) return '—';
+    var names = ['One', 'Two', 'Three'].filter(function (_, i) { return r.heard[i]; });
+    return n + '/3' + (names.length && n < 3 ? ' (' + names.join(', ') + ')' : '') +
+      (r.cut ? ', cut off' : '');
+  }
+  function orderText(r) {
+    if (!r || !r.order) return '—';
+    return { 'in': 'in order', out: 'OUT OF ORDER', na: 'n/a' }[r.order];
+  }
+
+  /* ---------------------------------------------------------------- *
+   * Tables
+   * ---------------------------------------------------------------- */
+  function runCell(id, test) {
+    var td = document.createElement('td');
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'secondary';
+    var ok = supported(test);
+    b.textContent = !ok ? 'unsupported' : id === activeId ? 'running' : 'run';
+    b.disabled = !ok || id === activeId;
+    b.addEventListener('click', function () { goTo(id); });
+    td.appendChild(b);
+    return td;
+  }
+  function cell(text, cls) {
+    var td = document.createElement('td');
+    td.textContent = text;
+    if (cls) td.className = cls;
+    return td;
+  }
+
+  function renderPart1() {
+    var body = document.querySelector('#t-part1 tbody');
+    body.textContent = '';
+    QUEUE_TESTS.forEach(function (t) {
+      var v = (results[t.id] || {}).verdict;
+      var tr = document.createElement('tr');
+      if (t.id === activeId) tr.className = 'current';
+      tr.appendChild(cell(STRATEGIES[t.strategy].label));
+      tr.appendChild(cell(v ? QUEUE_TEXT[v] : '—',
+        v === 'queued' ? 'r-pass' : v === 'cut' ? 'r-warn' : v ? 'r-fail' : ''));
+      tr.appendChild(runCell(t.id, t));
+      body.appendChild(tr);
+    });
+  }
+
+  function renderPart2() {
+    var body = document.querySelector('#t-part2 tbody');
+    body.textContent = '';
+    BURST_TESTS.forEach(function (t) {
+      var r = results[t.id];
+      var v = burstVerdict(r);
+      var tr = document.createElement('tr');
+      if (t.id === activeId) tr.className = 'current';
+      tr.appendChild(cell(STRATEGIES[t.strategy].label));
+      tr.appendChild(cell(t.gap === 0 ? 'same task' : t.gap + 'ms'));
+      tr.appendChild(cell(heardText(r), v === 'pass' ? 'r-pass' : v === 'partial' ? 'r-warn' : v ? 'r-fail' : ''));
+      tr.appendChild(cell(orderText(r), r && r.order === 'out' ? 'r-fail' : ''));
+      tr.appendChild(runCell(t.id, t));
+      body.appendChild(tr);
+    });
+  }
+
+  /* ---------------------------------------------------------------- *
+   * Active test panel
+   * ---------------------------------------------------------------- */
+  function panel(title, mech, buildSteps, buildVerdict) {
+    var box = document.createElement('div');
+    box.className = 'active-test';
+    var label = document.createElement('div');
+    label.className = 'label';
+    label.textContent = 'Running now';
+    box.appendChild(label);
+    var h = document.createElement('h3');
+    h.textContent = title;
+    box.appendChild(h);
+    var m = document.createElement('div');
+    m.className = 'mech';
+    m.textContent = mech;
+    box.appendChild(m);
+    box.appendChild(buildSteps());
+    var fs = document.createElement('fieldset');
+    fs.className = 'verdict';
+    var lg = document.createElement('legend');
+    lg.textContent = 'What did you hear?';
+    fs.appendChild(lg);
+    buildVerdict(fs);
+    box.appendChild(fs);
+    return box;
+  }
+
+  function radioRow(name, question, options, saved, onPick) {
+    var row = document.createElement('div');
+    row.className = 'vrow';
+    var q = document.createElement('span');
+    q.className = 'q';
+    q.textContent = question;
+    row.appendChild(q);
+    options.forEach(function (pair) {
+      var lab = document.createElement('label');
+      var input = document.createElement('input');
+      input.type = 'radio';
+      input.name = name;
+      input.value = pair[0];
+      if (saved === pair[0]) input.checked = true;
+      input.addEventListener('change', function () { onPick(pair[0]); });
+      lab.appendChild(input);
+      lab.appendChild(document.createTextNode(' ' + pair[1]));
+      row.appendChild(lab);
+    });
+    return row;
+  }
+
+  function checkbox(labelText, checked, onChange) {
+    var lab = document.createElement('label');
+    var input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = !!checked;
+    input.addEventListener('change', function () { onChange(input.checked); });
+    lab.appendChild(input);
+    lab.appendChild(document.createTextNode(' ' + labelText));
+    return lab;
+  }
+
+  function fireButton(text, fire) {
+    var steps = document.createElement('div');
+    steps.className = 'steps';
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = text;
+    b.addEventListener('click', function () { b.disabled = true; fire(); });
+    var again = document.createElement('button');
+    again.type = 'button';
+    again.className = 'secondary';
+    again.textContent = 'Reload to run again';
+    again.addEventListener('click', function () { location.reload(); });
+    steps.appendChild(b);
+    steps.appendChild(again);
+    return steps;
+  }
+
+  function renderQueue(t) {
+    var s = STRATEGIES[t.strategy];
+    var send = s.setup();
+    var mech = s.mech + '\n\non click:\n  send(<long first message>)\n  1000ms later: send("' + SHORT + '")';
+    return panel(s.label + ' — long message, then another 1s later', mech, function () {
+      return fireButton('Send both', function () {
+        send(LONG);
+        window.setTimeout(function () { send(SHORT); }, 1000);
+      });
+    }, function (fs) {
+      fs.appendChild(radioRow('qq', 'Result:', QUEUE_OPTIONS, (results[t.id] || {}).verdict, function (v) {
+        results[t.id] = { verdict: v };
+        save(); renderPart1();
+      }));
+    });
+  }
+
+  function renderBurst(t) {
+    var s = STRATEGIES[t.strategy];
+    var send = s.setup();
+    var timing = t.gap === 0
+      ? 'on click, all in the same task:\n  send(One); send(Two); send(Three)'
+      : 'on click:\n  send(One)\n  ' + t.gap + 'ms later: send(Two)\n  ' + (t.gap * 2) + 'ms later: send(Three)';
+    var title = s.label + ' — ' + (t.gap === 0 ? 'same task' : t.gap + 'ms apart');
+
+    return panel(title, s.mech + '\n\n' + timing, function () {
+      return fireButton('Send burst', function () {
+        BURST.forEach(function (m, i) {
+          if (t.gap === 0) send(m);
+          else window.setTimeout(function () { send(m); }, t.gap * i);
+        });
+      });
+    }, function (fs) {
+      var r = results[t.id] || { heard: [false, false, false] };
+      function store() { results[t.id] = r; save(); renderPart2(); }
+
+      var row = document.createElement('div');
+      row.className = 'vrow';
+      var q = document.createElement('span');
+      q.className = 'q';
+      q.textContent = 'Heard completely:';
+      row.appendChild(q);
+      ['One', 'Two', 'Three'].forEach(function (name, i) {
+        row.appendChild(checkbox(name, r.heard[i], function (on) { r.heard[i] = on; store(); }));
+      });
+      fs.appendChild(row);
+
+      var cutRow = document.createElement('div');
+      cutRow.className = 'vrow';
+      var cq = document.createElement('span');
+      cq.className = 'q';
+      cq.textContent = 'Anything else:';
+      cutRow.appendChild(cq);
+      cutRow.appendChild(checkbox('A message started but was cut off', r.cut, function (on) { r.cut = on; store(); }));
+      fs.appendChild(cutRow);
+
+      fs.appendChild(radioRow('qo', 'Order:', [['in', 'In order'], ['out', 'Out of order'], ['na', 'One or none heard']],
+        r.order, function (v) { r.order = v; store(); }));
+    });
+  }
+
+  function renderPart3() {
+    var body = document.querySelector('#t-part3 tbody');
+    body.textContent = '';
+    MODAL_TESTS.forEach(function (t) {
+      var v = (results[t.id] || {}).spoke;
+      var tr = document.createElement('tr');
+      if (t.id === activeId) tr.className = 'current';
+      tr.appendChild(cell(MODAL_NAMES[t.modal]));
+      tr.appendChild(cell(t.label));
+      tr.appendChild(cell(v === 'yes' ? 'spoke' : v === 'no' ? 'SILENT' : '—',
+        v === 'yes' ? 'r-pass' : v === 'no' ? 'r-fail' : ''));
+      tr.appendChild(runCell(t.id, t));
+      body.appendChild(tr);
+    });
+  }
+
+  /* The sandbox mirrors the main harness: a background element the modal
+   * takes away ([data-outside]), and a dialog with its own Submit and Close,
+   * since a native modal blocks every control outside it. */
+  function modalSandbox(t) {
+    var sb = document.createElement('div');
+    sb.style.cssText = 'border:1px dashed var(--line);border-radius:6px;padding:.6rem;margin:.6rem 0';
+    var form = '<h3>Sign in</h3><p><label>Email <input type="email" autocomplete="off"></label></p>' +
+      '<p><button type="button" data-submit>Submit</button> <button type="button" data-close>Close</button></p>';
+    if (t.modal === 'native') {
+      sb.innerHTML = '<p data-outside>Background page content.</p><dialog>' + form + '</dialog>';
+    } else {
+      sb.innerHTML = '<div data-app><p data-outside>Background page content.</p>' +
+        '<button type="button">A background button</button></div>' +
+        '<div role="dialog" aria-modal="true" aria-label="Sign in" hidden ' +
+        'style="border:1px solid var(--line);border-radius:6px;padding:.6rem;margin-top:.5rem">' + form + '</div>';
+    }
+    return sb;
+  }
+
+  function renderModal(t) {
+    var sb = modalSandbox(t);
+    // The control writes to a live region; every other test calls ariaNotify
+    // on the node its target() picks, resolved at click time.
+    var send = t.setup ? t.setup() : function (m) { t.target(sb).ariaNotify(m, { priority: 'high' }); };
+
+    var box = panel(MODAL_NAMES[t.modal] + ' — ' + t.label, t.mech + '\nmessage: "' + t.message + '"', function () {
+      var steps = document.createElement('div');
+      steps.className = 'steps';
+      var open = document.createElement('button');
+      open.type = 'button';
+      open.textContent = 'Open modal';
+      steps.appendChild(open);
+
+      var dialog = sb.querySelector(t.modal === 'native' ? 'dialog' : '[role="dialog"]');
+      var close = function () {
+        if (t.modal === 'native') { dialog.close(); return; }
+        sb.querySelector('[data-app]').removeAttribute('aria-hidden');
+        dialog.hidden = true;
+        open.focus();
+      };
+      sb.querySelector('[data-close]').addEventListener('click', close);
+      sb.querySelector('[data-submit]').addEventListener('click', function () {
+        if (!t.after) send(t.message);
+      });
+      open.addEventListener('click', function () {
+        if (t.modal === 'native') { dialog.showModal(); return; }
+        sb.querySelector('[data-app]').setAttribute('aria-hidden', 'true');
+        dialog.hidden = false;
+        sb.querySelector('[data-submit]').focus();
+      });
+
+      if (t.after) {
+        var later = document.createElement('button');
+        later.type = 'button';
+        later.className = 'secondary';
+        later.textContent = 'Announce after close';
+        later.addEventListener('click', function () { send(t.message); });
+        steps.appendChild(later);
+      }
+
+      var again = document.createElement('button');
+      again.type = 'button';
+      again.className = 'secondary';
+      again.textContent = 'Reload to run again';
+      again.addEventListener('click', function () { location.reload(); });
+      steps.appendChild(again);
+
+      var wrap = document.createElement('div');
+      wrap.appendChild(steps);
+      wrap.appendChild(sb);
+      return wrap;
+    }, function (fs) {
+      var q = t.after ? 'After closing, the announcement:' : 'The announcement from inside the modal:';
+      fs.appendChild(radioRow('qm', q, [['yes', 'Spoke'], ['no', 'Silent']], (results[t.id] || {}).spoke, function (v) {
+        results[t.id] = { spoke: v };
+        save(); renderPart3();
+      }));
+    });
+    return box;
+  }
+
+  function renderActive() {
+    var host = document.getElementById('active');
+    host.textContent = '';
+    if (!activeId) {
+      var p = document.createElement('div');
+      p.className = 'note';
+      p.innerHTML = '<strong>Pick a test above</strong>Start with Part 1, <em>Replace (shipped)</em>. ' +
+        'Its result decides how much of Part 2 matters.';
+      host.appendChild(p);
+      return;
+    }
+    var q = QUEUE_TESTS.filter(function (t) { return t.id === activeId; })[0];
+    var b = BURST_TESTS.filter(function (t) { return t.id === activeId; })[0];
+    var m = MODAL_TESTS.filter(function (t) { return t.id === activeId; })[0];
+    var t = q || b || m;
+    if (t && !supported(t)) {
+      host.textContent = 'This browser does not implement ariaNotify(), so ' +
+        (t.strategy ? STRATEGIES[t.strategy].label : t.label) + ' cannot run here.';
+      return;
+    }
+    if (q) return host.appendChild(renderQueue(q));
+    if (b) return host.appendChild(renderBurst(b));
+    if (m) return host.appendChild(renderModal(m));
+    host.textContent = 'Unknown test: ' + activeId;
+  }
+
+  /* ---------------------------------------------------------------- *
+   * Report
+   * ---------------------------------------------------------------- */
+  function buildReport() {
+    var out = [
+      '## Announcement burst results',
+      '',
+      '| | |',
+      '|---|---|',
+      '| Screen reader | ' + (env['env-at'] || '_(not recorded)_') + ' |',
+      '| Browser | ' + (env['env-browser'] || '_(not recorded)_') + ' |',
+      '| OS | ' + (env['env-os'] || '_(not recorded)_') + ' |',
+      '| Speech rate | ' + (env['env-rate'] || '_(not recorded)_') + ' |',
+      '| ariaNotify() | ' + (HAS_NOTIFY ? 'supported' : 'not supported') + ' |',
+      '| Date | ' + new Date().toISOString().slice(0, 10) + ' |',
+      ''
+    ];
+
+    out.push('### Part 1 — does polite speech queue?', '');
+    out.push('| Strategy | Result |', '|---|---|');
+    QUEUE_TESTS.forEach(function (t) {
+      var v = (results[t.id] || {}).verdict;
+      out.push('| ' + STRATEGIES[t.strategy].label + ' | ' +
+        (v ? QUEUE_TEXT[v] : supported(t) ? 'not run' : 'unsupported') + ' |');
+    });
+
+    var rep = (results['q-replace'] || {}).verdict;
+    var noc = (results['q-noclear'] || {}).verdict;
+    var app = (results['q-append'] || {}).verdict;
+    var sep = (results['q-second'] || {}).verdict;
+    if (rep === 'cut' && noc === 'queued') {
+      out.push('', '**Reading:** the first message finishes when the region is never cleared, ' +
+        'but is cut off with the shipped 500ms clear. Emptying the region is what interrupts ' +
+        'speech here, not the next message — the clear delay needs to change before any queue will help.');
+    } else if (rep === 'queued') {
+      out.push('', '**Reading:** replacing the text of a polite region did not cut off the ' +
+        'message being spoken, so this screen reader queues polite speech itself. A library ' +
+        'queue only needs to keep each write a distinct change; it does not need to estimate ' +
+        'speaking time.');
+    } else if (rep === 'cut' && (app === 'queued' || sep === 'queued')) {
+      out.push('', '**Reading:** replacing the text interrupts the message being spoken, but ' +
+        (app === 'queued' ? 'appending' : 'writing to a separate region') + ' lets it finish. ' +
+        'The screen reader can queue; replacement is what cancels it.');
+    } else if (rep && app && sep && [rep, app, sep].indexOf('queued') === -1) {
+      out.push('', '**Reading:** no strategy let the first message finish. On this pairing, ' +
+        'polite speech is interrupted by any later change, so only coalescing can guarantee ' +
+        'every message is heard.');
+    }
+
+    // ariaNotify is read separately: it has no region, so none of the region
+    // readings above apply to it.
+    var nN = (results['q-notify'] || {}).verdict;
+    var nH = (results['q-notifyHigh'] || {}).verdict;
+    if (nN === 'queued') {
+      out.push('', '**ariaNotify:** a normal-priority notification did not cut off the one ' +
+        'being spoken, so the screen reader queues them. On this pairing ariaNotify needs no ' +
+        'library-side queue or coalescing for messages that arrive while another is speaking.');
+    } else if (nN === 'cut') {
+      out.push('', '**ariaNotify:** a normal-priority notification interrupted the one being ' +
+        'spoken, the same as a live region rewrite. Moving to ariaNotify does not remove the need ' +
+        'to coalesce on this pairing.');
+    } else if (nN) {
+      out.push('', '**ariaNotify:** normal priority lost a message (' + QUEUE_TEXT[nN] + '). ' +
+        'Check this before treating ariaNotify as a drop-in transport.');
+    }
+    if (nN && nH && nN === nH) {
+      out.push('_normal and high behaved the same here, so priority made no audible difference._');
+    }
+
+    out.push('', '### Part 2 — bursts of three', '');
+    out.push('| Strategy | Gap | Heard | Order |', '|---|---|---|---|');
+    BURST_TESTS.forEach(function (t) {
+      var r = results[t.id];
+      out.push('| ' + STRATEGIES[t.strategy].label + ' | ' + (t.gap === 0 ? 'same task' : t.gap + 'ms') +
+        ' | ' + (r ? heardText(r) : supported(t) ? 'not run' : 'unsupported') +
+        ' | ' + orderText(r) + ' |');
+    });
+
+    var passing = BURST_TESTS.filter(function (t) { return burstVerdict(results[t.id]) === 'pass'; });
+    if (passing.length) {
+      out.push('', '**All three heard, in order:** ' + passing.map(function (t) {
+        return STRATEGIES[t.strategy].label + ' (' + (t.gap === 0 ? 'same task' : t.gap + 'ms') + ')';
+      }).join(', '));
+      // A strategy only counts as a fix if it survives both timings.
+      var robust = Object.keys(STRATEGIES).filter(function (s) {
+        var mine = BURST_TESTS.filter(function (t) { return t.strategy === s; });
+        return mine.length && mine.every(function (t) { return burstVerdict(results[t.id]) === 'pass'; });
+      });
+      if (robust.length) {
+        out.push('**Survives both timings:** ' + robust.map(function (s) { return STRATEGIES[s].label; }).join(', '));
+      }
+    }
+
+    out.push('', '### Part 3 — announcing while a modal is open (issue #34)', '');
+    out.push('| Modal | Call target | Result |', '|---|---|---|');
+    MODAL_TESTS.forEach(function (t) {
+      var v = (results[t.id] || {}).spoke;
+      out.push('| ' + MODAL_NAMES[t.modal] + ' | ' + t.label + ' | ' +
+        (v === 'yes' ? 'spoke' : v === 'no' ? '**SILENT**' : supported(t) ? 'not run' : 'unsupported') + ' |');
+    });
+
+    var m = function (id) { return (results[id] || {}).spoke; };
+    var nativeDoc = m('m-native-document'), ariaDoc = m('m-aria-document');
+    var nativeIn = m('m-native-inside'), ariaIn = m('m-aria-inside');
+    if (m('m-native-region') === 'yes') {
+      out.push('', '_The live region control spoke, so issue #34 did not reproduce on this ' +
+        'run. The ariaNotify rows cannot show a fix for a failure that is not happening._');
+    }
+    if (nativeDoc === 'yes' && ariaDoc === 'yes') {
+      out.push('', '**Reading:** document.ariaNotify() spoke with both modal patterns open. ' +
+        'On this pairing it fixes issue #34 with no targeting: announce() can call it on document.');
+    } else if ((nativeDoc === 'no' || ariaDoc === 'no') && (nativeIn === 'yes' || ariaIn === 'yes')) {
+      out.push('', '**Reading:** document.ariaNotify() was silent with a modal open, but calling ' +
+        'it on the dialog spoke. ariaNotify fixes issue #34 only if announce() targets the open ' +
+        'modal (found with :modal or [aria-modal="true"]) and falls back to document.');
+    } else if (nativeDoc === 'no' && nativeIn === 'no') {
+      out.push('', '**Reading:** nothing spoke while the native modal was open, whatever the ' +
+        'call target. ariaNotify does not fix issue #34 on this pairing.');
+    }
+    if (m('m-native-outside') === 'no' || m('m-aria-hidden') === 'no') {
+      out.push('Calling ariaNotify() on an element the modal made unreachable was silent, so ' +
+        'the call target matters: announce() must never call it on an arbitrary background element.');
+    }
+    if (m('m-native-after') === 'no') {
+      out.push('**document.ariaNotify() was silent after the dialog closed.** That is worse than ' +
+        'issue #34: one modal would silence the page for the rest of the session.');
+    }
+    return out.join('\n');
+  }
+
+  document.getElementById('btn-report').addEventListener('click', function () {
+    var ta = document.getElementById('report');
+    ta.value = buildReport();
+    ta.hidden = false;
+    ta.focus();
+  });
+  document.getElementById('btn-copy').addEventListener('click', function () {
+    var ta = document.getElementById('report');
+    if (ta.hidden) { ta.value = buildReport(); ta.hidden = false; }
+    if (navigator.clipboard) navigator.clipboard.writeText(ta.value)['catch'](function () { ta.select(); });
+    else ta.select();
+  });
+  document.getElementById('btn-reset').addEventListener('click', function () {
+    results = {};
+    save();
+    goTo(null);
+  });
+
+  renderPart1();
+  renderPart2();
+  renderPart3();
+  renderActive();
+})();
+</script>
+</body>
+</html>

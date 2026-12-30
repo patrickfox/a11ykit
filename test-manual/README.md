@@ -218,6 +218,101 @@ thing jsdom cannot establish.
 fixed: a synchronous clear-and-rewrite of the same string is not a mutation, so
 nothing was announced. Notably JAWS passed that case while VoiceOver failed it.
 
+## The announcement burst rig
+
+<http://localhost:8080/test-manual/announce-burst.html>
+
+A focused rig for one question: what happens when several `announce()` calls
+land within a few milliseconds of each other, and could they be queued so every
+message is spoken? Today each write replaces the region's text, so a message
+overwritten 50ms later may never be spoken.
+
+A queue in the library cannot know when a screen reader has finished speaking.
+No event reports it, and users run speech at very different rates. The
+question is whether the library needs to know. Screen readers keep their own
+speech queue, which is what `polite` is for, so the library may only need to
+make sure each message reaches the screen reader as a distinct change.
+
+**Part 1** tests that assumption directly. A long message is written, then a
+short one a full second later: long after the first write has registered, but
+while it is still being spoken. If the first message finishes, the screen reader
+queues polite speech on its own. It is run four ways: replacing the text as
+shipped, replacing it with the 500ms clear disabled, appending a child element,
+and writing to a second region. The shipped clear empties the region before the
+second message arrives, so a cut-off under *Replace* could come from the clear
+or from the second write. *Replace, never cleared* tells the two apart. Speech rate matters
+here, so the environment fields record it.
+
+**Part 2** sends three messages in the same task and 50ms apart, through five
+strategies:
+
+| Strategy | How it delivers |
+|---|---|
+| Replace (shipped) | One region, each write replaces `textContent` |
+| Append | One region, each message appended as its own child |
+| Alternate two regions | Round-robin, so the third replaces the first |
+| Spaced queue (250ms) | Replace writes, released at least 250ms apart |
+| Coalesce (150ms window) | Messages within 150ms joined into one write |
+
+The tester records which messages were heard completely, whether any were cut
+off, and the order. The report lists the strategies that delivered all three in
+order at both timings.
+
+### ariaNotify() rows
+
+Both parts also run three strategies that use no live region at all, sending
+each message with `document.ariaNotify()`:
+
+| Strategy | Parts | How it delivers |
+|---|---|---|
+| ariaNotify — normal | 1, 2 | `{ priority: "normal" }`, one call per message |
+| ariaNotify — high | 1, 2 | `{ priority: "high" }`, expected to interrupt |
+| ariaNotify — normal, coalesced | 2 | Messages within 150ms joined, then one call |
+
+They share tables with the live region strategies so one run compares both.
+The question they answer is whether `ariaNotify()` can replace the live region
+as `announce()`'s transport, and whether it still needs coalescing on top. They
+are disabled where the browser does not implement `ariaNotify()`, and the
+report records whether it did. Browser support is not screen reader support:
+the browser can dispatch a notification that the screen reader never speaks,
+so each pairing still has to be measured.
+
+High priority is there to confirm the priority setting is honored at all. If
+normal and high sound the same, the report says so.
+
+### Part 3: inside a modal (issue #34)
+
+A live region in `document.body` is not announced while a modal is open (see
+*announce() inside a modal dialog* below). `ariaNotify()` needs no region, but it
+is always called on a node, and a browser may drop a notification whose node the
+modal has made unreachable. Part 3 finds out which call target still speaks:
+
+| Modal | Call target |
+|---|---|
+| Native `<dialog>` | Live region in `document.body`, the shipped setup and the control |
+| Native `<dialog>` | `document` |
+| Native `<dialog>` | A `<p>` in the inert background |
+| Native `<dialog>` | The `<dialog>` itself |
+| Native `<dialog>` | `document`, after the dialog closes |
+| `aria-modal` pattern | `document` |
+| `aria-modal` pattern | A `<p>` inside the `aria-hidden` app root |
+| `aria-modal` pattern | The `role="dialog"` panel |
+
+Every message uses `high` priority, matching the `assertive` calls in group 6.
+Record each result after closing the modal, since a native modal blocks the
+verdict buttons. The report states whether `document` is enough, or whether
+`announce()` has to call `ariaNotify()` on the open modal. Running the live
+region control in the same session means a run that does not reproduce #34 says
+so, and doesn't pass as a fix.
+
+All live region messages are polite. Assertive interrupts by design, so whether it should
+bypass a queue is a separate decision from whether queuing works.
+
+Like the initialization rig, it implements each strategy inline and does not
+import the library; *Replace* copies how `src/announce.ts` writes once its
+region is registered. Unlike that rig, it is published with the site, because
+the question it asks is still open.
+
 ## Browsers without inert
 
 2.0 requires `inert`. On an older browser `ariaHide()` warns once and does
