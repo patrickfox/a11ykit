@@ -95,6 +95,57 @@ describe('announce() when the live region may be blocked', () => {
     expect(ariaNotify).not.toHaveBeenCalled();
   });
 
+  test('uses a live region inside an open modal that is itself inside inert content', () => {
+    // A modal escapes the inertness of its ancestors, so the region is reachable.
+    const ariaNotify = supportAriaNotify();
+    supportModalSelector();
+    document.body.innerHTML =
+      '<main inert><dialog open data-modal><div id="announce-this"></div></dialog></main>';
+
+    announce('Postcode is not recognised');
+    jest.advanceTimersByTime(REGISTRATION_DELAY);
+
+    expect(region().textContent).toBe('Postcode is not recognised');
+    expect(ariaNotify).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['the modal itself', '<dialog open data-modal inert><div id="announce-this"></div></dialog>'],
+    [
+      'content inside the modal',
+      '<dialog open data-modal><div inert><div id="announce-this"></div></div></dialog>'
+    ]
+  ])('goes to ariaNotify() when inert is on %s', (_where, html) => {
+    const ariaNotify = supportAriaNotify();
+    supportModalSelector();
+    document.body.innerHTML = html;
+
+    announce('Saved');
+
+    expect(ariaNotify).toHaveBeenCalledTimes(1);
+  });
+
+  test('uses the live region while a non-modal dialog is open', () => {
+    const ariaNotify = supportAriaNotify();
+    supportModalSelector();
+    registerRegion();
+    openModal().removeAttribute('data-modal');
+
+    announce('Saved');
+
+    expect(region().textContent).toBe('Saved');
+    expect(ariaNotify).not.toHaveBeenCalled();
+  });
+
+  test('goes to ariaNotify() for inert content even when the modal check throws', () => {
+    const ariaNotify = supportAriaNotify();
+    document.body.innerHTML = '<main inert><div id="announce-this"></div></main>';
+
+    announce('Saved');
+
+    expect(ariaNotify).toHaveBeenCalledTimes(1);
+  });
+
   test('uses the live region when the modal check throws', () => {
     const ariaNotify = supportAriaNotify();
     // No stand-in: this is jsdom rejecting the selector for real.
@@ -152,7 +203,7 @@ describe('announce() when the live region may be blocked', () => {
     expect(ariaNotify).toHaveBeenCalledTimes(1);
   });
 
-  test('replaces an announcement still waiting for the live region to register', () => {
+  test('drops an announcement still waiting for the live region to register', () => {
     const ariaNotify = supportAriaNotify();
     supportModalSelector();
     announce('Before the modal');
