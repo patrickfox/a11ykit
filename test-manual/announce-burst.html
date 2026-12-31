@@ -788,7 +788,14 @@ Three: "Three: free shipping unlocked."</div>
     var b = document.createElement('button');
     b.type = 'button';
     b.textContent = text;
-    b.addEventListener('click', function () { b.disabled = true; fire(); });
+    // Fires once per page load. The button is not disabled: it has focus, so a
+    // screen reader would announce the change in among the messages under test.
+    var fired = false;
+    b.addEventListener('click', function () {
+      if (fired) return;
+      fired = true;
+      fire();
+    });
     var again = document.createElement('button');
     again.type = 'button';
     again.className = 'secondary';

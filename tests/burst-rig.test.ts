@@ -127,6 +127,26 @@ describe('announcement burst rig', () => {
     expect(rig.sent.map((s) => s.message)).toEqual([message]);
   });
 
+  test.each(['q-notify', 'b-notify-0', 'd-join-plain'])(
+    '%s can be fired once, without disabling the button',
+    (id) => {
+      // Disabling a focused button makes a screen reader say so, in the middle
+      // of the messages being tested.
+      const rig = openRig(id);
+      const button = rig.doc.querySelector<HTMLButtonElement>('#active .steps button')!;
+      rig.fire();
+      rig.advance(5000);
+      const sentOnce = rig.sent.length;
+      expect(sentOnce).toBeGreaterThan(0);
+
+      rig.fire();
+      rig.advance(5000);
+      expect(rig.sent).toHaveLength(sentOnce);
+      expect(button.disabled).toBe(false);
+      expect(button.hasAttribute('aria-disabled')).toBe(false);
+    }
+  );
+
   test('the repeat case sends the same message twice, far enough apart to finish', () => {
     const rig = openRig('d-repeat');
     rig.fire();
