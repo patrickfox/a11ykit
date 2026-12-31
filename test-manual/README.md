@@ -374,8 +374,8 @@ which is what makes this worth measuring rather than reasoning about.
 Group 6 covers it. 6.1 to 6.4 use a native `<dialog>` opened with
 `showModal()`, where the browser enforces the blocking. 6.5 to 6.7 use the
 `role="dialog" aria-modal="true"` pattern most modal libraries still ship,
-where the author does it by hand. 6.8 goes back to a native `<dialog>` to check
-that only the latest announcement for a key is heard.
+where the author does it by hand. 6.8 and 6.9 go back to a native `<dialog>` to
+check keys and joined announcements.
 
 | Case | Chromium macOS / VO | WebKit macOS / VO | Chrome Win 11 / NVDA | Chrome Win 11 / JAWS |
 |---|---|---|---|---|
@@ -387,6 +387,7 @@ that only the latest announcement for a key is heard.
 | 6.6 `aria-hidden` background, region inside it | silent, then spoke once revealed | — | — | — |
 | 6.7 `aria-modal` only, nothing hidden | not yet run | — | — | — |
 | 6.8 Only the latest announcement for a key | not yet run | — | — | — |
+| 6.9 Announcements made close together | not yet run | — | — | — |
 
 One pairing so far: VoiceOver on macOS with Brave. The environment fields were
 left empty on that run, so the exact versions are not recorded. These results are
@@ -453,6 +454,11 @@ operating systems. A useful run covers:
 
 Live region handling is the least consistent area between them, which is exactly
 what most of these cases exercise.
+
+## configureAnnounce()
+
+Group 7 covers it. The setting stays on until the page reloads, so run this group
+last and reload before running any other case. None of it has been run yet.
 
 ## Adding a case
 
