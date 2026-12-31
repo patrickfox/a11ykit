@@ -1,4 +1,5 @@
 type Manners = 'polite' | 'assertive';
+type Announcement = { message: string; manners: Manners };
 
 const ANNOUNCER_ID = 'announce-this';
 const ANNOUNCER_STYLE =
@@ -40,8 +41,8 @@ const CLEAR_DELAY = 500;
  * one delayed by 100ms, which is below the perceptual threshold for speech
  * onset and is paid once per page session.
  *
- * Only the first announcement waits. Once the region is registered every
- * later call writes synchronously.
+ * Only the first announcement waits for this. Once the region is registered,
+ * later messages are written to it without this delay.
  */
 const REGISTRATION_DELAY = 100;
 
@@ -72,7 +73,7 @@ let clearTimer: number | null = null;
 let registrationTimer: number | null = null;
 let lastMessage: string | null = null;
 let markerApplied = false;
-let pending: { message: string; manners: Manners } | null = null;
+let pending: Announcement | null = null;
 
 /**
  * The region we have already waited for, compared by identity so that a region
@@ -81,7 +82,7 @@ let pending: { message: string; manners: Manners } | null = null;
  */
 let registered: HTMLElement | null = null;
 
-const applyMessage = (announcer: HTMLElement, message: string, manners: Manners): void => {
+const writeMessage = (announcer: HTMLElement, { message, manners }: Announcement): void => {
   // Alternate, rather than always append: two repeats in a row would otherwise
   // both end in the marker and be identical to each other again.
   markerApplied = message === lastMessage ? !markerApplied : false;
@@ -97,10 +98,6 @@ const applyMessage = (announcer: HTMLElement, message: string, manners: Manners)
     announcer.textContent = '';
     clearTimer = null;
   }, CLEAR_DELAY);
-};
-
-const writeMessage = (announcer: HTMLElement, message: string, manners: Manners): void => {
-  applyMessage(announcer, message, manners);
 };
 
 /** Not in TypeScript's DOM types yet. */
@@ -132,30 +129,26 @@ const isBlocked = (announcer: HTMLElement): boolean => {
   }
 };
 
-/**
- * Asks screen readers to speak a message, without moving focus.
- *
- * Uses a live region. When a native modal or `inert` blocks the live region and
- * the browser supports `document.ariaNotify()`, uses that instead.
- *
- * @param message - The text to speak. Markup is treated as literal text.
- * @param manners - `'polite'` (the default) or `'assertive'`.
- * @returns The live region, which stays empty when `ariaNotify()` is used.
- * **Deprecated:** the return value will be removed in a future release. Don't rely on it.
- */
-export const announce = (message: string, manners?: string): HTMLElement => {
-  const validManners: Manners = isValidManners(manners) ? manners : 'polite';
+/** How long to collect announcements before sending them as one. */
+const JOIN_WINDOW = 150;
 
-  let announcer = document.getElementById(ANNOUNCER_ID) as HTMLElement | null;
+let batch: Announcement[] | null = null;
 
-  if (!announcer) {
-    announcer = document.createElement('div');
-    announcer.id = ANNOUNCER_ID;
-    announcer.setAttribute('style', ANNOUNCER_STYLE);
+const canNotify = (region: HTMLElement): boolean =>
+  !!(document as NotifyingDocument).ariaNotify && isBlocked(region);
+
+/** Finds the live region, creating it if the page doesn't have one. */
+const ensureRegion = (manners: Manners): HTMLElement => {
+  let region = document.getElementById(ANNOUNCER_ID) as HTMLElement | null;
+
+  if (!region) {
+    region = document.createElement('div');
+    region.id = ANNOUNCER_ID;
+    region.setAttribute('style', ANNOUNCER_STYLE);
     // Set before insertion so the region enters the accessibility tree already
     // marked live, rather than being upgraded a moment later.
-    announcer.setAttribute('aria-live', validManners);
-    document.body.appendChild(announcer);
+    region.setAttribute('aria-live', manners);
+    document.body.appendChild(region);
 
     registered = null;
     pending = null;
@@ -167,20 +160,13 @@ export const announce = (message: string, manners?: string): HTMLElement => {
     }
   }
 
-  const doc = document as NotifyingDocument;
-  if (doc.ariaNotify && isBlocked(announcer)) {
-    // Called on the document because calls on elements behind a modal are silent.
-    doc.ariaNotify(message, { priority: validManners === 'assertive' ? 'high' : 'normal' });
-    // Drops a message still waiting for the region to register, as a later
-    // announcement always has. `registered` is left alone, so a region created
-    // here still gets its delay before it is first written to.
-    pending = null;
-    return announcer;
-  }
+  return region;
+};
 
-  if (registered === announcer) {
-    writeMessage(announcer, message, validManners);
-    return announcer;
+const announceInRegion = (region: HTMLElement, announcement: Announcement): void => {
+  if (registered === region) {
+    writeMessage(region, announcement);
+    return;
   }
 
   // Hold the message until the region has had time to register. Calls made in
@@ -188,8 +174,8 @@ export const announce = (message: string, manners?: string): HTMLElement => {
   // replace-don't-accumulate behaviour of a single shared region — announcing
   // a stale message after the caller has already moved on would be worse than
   // dropping it.
-  announcer.setAttribute('aria-live', validManners);
-  pending = { message, manners: validManners };
+  region.setAttribute('aria-live', announcement.manners);
+  pending = announcement;
 
   if (registrationTimer === null) {
     registrationTimer = window.setTimeout(() => {
@@ -201,9 +187,86 @@ export const announce = (message: string, manners?: string): HTMLElement => {
         return;
       }
       registered = el;
-      writeMessage(el, queued.message, queued.manners);
+      writeMessage(el, queued);
     }, REGISTRATION_DELAY);
   }
+};
 
-  return announcer;
+/**
+ * Sentence punctuation at the end of a message, in common scripts, along with
+ * any closing quotes or brackets after it. The second set includes opening
+ * quotes that some languages close with, such as German.
+ *
+ * Written out because `\p{Sentence_Terminal}` can't be compiled for the ES5 build.
+ */
+const ENDS_SENTENCE =
+  /[.!?\u2026\u203c\u203d\u2047-\u2049\u3002\uff0e\uff61\uff01\uff1f\u061f\u06d4\u0964\u0965\u0589\u1362\u1367\u104b\u17d4][\s"')\]}\u00ab\u00bb\u2018-\u201f\u2039\u203a\u3009\u300b\u300d\u300f\u3011\u3015\uff09\uff3d\uff63]*$/;
+
+const sendBatch = (): void => {
+  // Assertive ones first: 'assertive' sorts before 'polite', and the sort keeps
+  // the order made within each.
+  const announcements = batch!.sort((a, b) =>
+    a.manners === b.manners ? 0 : a.manners < b.manners ? -1 : 1
+  );
+  batch = null;
+
+  const manners = announcements[0].manners;
+  // Every message but the last gets a period, unless it already ends a
+  // sentence, so that there is a pause before the next one.
+  const message = announcements
+    .map(({ message: text }, i) =>
+      i === announcements.length - 1
+        ? text
+        : text.trim() + (ENDS_SENTENCE.test(text) ? ' ' : '. ')
+    )
+    .join('');
+
+  // Decided now, not when the batch started: a modal may have closed since.
+  const region = ensureRegion(manners);
+  if (canNotify(region)) {
+    // Called on the document because calls on elements behind a modal are silent.
+    (document as NotifyingDocument).ariaNotify!(message, {
+      priority: manners === 'assertive' ? 'high' : 'normal'
+    });
+  } else {
+    announceInRegion(region, { message, manners });
+  }
+};
+
+/**
+ * Asks screen readers to speak a message, without moving focus.
+ *
+ * Uses a live region. When a native modal or `inert` blocks the live region and
+ * the browser supports `document.ariaNotify()`, uses that instead, and joins
+ * announcements made within 150ms so that all of them are heard.
+ *
+ * @param message - The text to speak. Markup is treated as literal text.
+ * @param manners - `'polite'` (the default) or `'assertive'`.
+ * @returns The live region, which stays empty when `ariaNotify()` is used.
+ * **Deprecated:** the return value will be removed in a future release. Don't rely on it.
+ */
+export const announce = (message: string, manners?: string): HTMLElement => {
+  const validManners: Manners = isValidManners(manners) ? manners : 'polite';
+  const region = ensureRegion(validManners);
+
+  if (!batch && !canNotify(region)) {
+    announceInRegion(region, { message, manners: validManners });
+    return region;
+  }
+
+  // Plain JavaScript callers can pass anything, so make sure of a string.
+  const text = message == null ? '' : String(message);
+  if (text.trim()) {
+    if (!batch) {
+      // Drops a message still waiting for the region to register, as a later
+      // announcement always has. `registered` is left alone, so a region created
+      // here still gets its delay before it is first written to.
+      pending = null;
+      batch = [];
+      window.setTimeout(sendBatch, JOIN_WINDOW);
+    }
+    batch.push({ message: text, manners: validManners });
+  }
+
+  return region;
 };

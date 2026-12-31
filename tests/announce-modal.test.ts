@@ -9,6 +9,8 @@ import { announce } from '../src/announce';
  * spoken, is what the manual harness in test-manual/ is for.
  */
 const REGISTRATION_DELAY = 100;
+/** Announcements sent to ariaNotify() wait this long, so a burst can be joined. */
+const WINDOW = 150;
 
 const region = (): HTMLElement => document.getElementById('announce-this')!;
 
@@ -46,7 +48,8 @@ describe('announce() when the live region may be blocked', () => {
   });
 
   afterEach(() => {
-    jest.clearAllTimers();
+    // Lets a waiting batch go, so that it can't collect the next test's messages.
+    jest.runAllTimers();
     jest.useRealTimers();
     jest.restoreAllMocks();
     delete (document as any).ariaNotify;
@@ -60,11 +63,11 @@ describe('announce() when the live region may be blocked', () => {
     openModal();
 
     announce('Email address is required');
+    jest.advanceTimersByTime(WINDOW);
 
     expect(ariaNotify).toHaveBeenCalledTimes(1);
     expect(ariaNotify.mock.calls[0][0]).toBe('Email address is required');
     expect(ariaNotify.mock.contexts[0]).toBe(document);
-    jest.advanceTimersByTime(REGISTRATION_DELAY);
     expect(region().textContent).toBe('');
   });
 
@@ -79,6 +82,7 @@ describe('announce() when the live region may be blocked', () => {
     openModal();
 
     announce('Password is too short', manners);
+    jest.advanceTimersByTime(WINDOW);
 
     expect(ariaNotify).toHaveBeenCalledWith('Password is too short', { priority });
   });
@@ -121,6 +125,7 @@ describe('announce() when the live region may be blocked', () => {
     document.body.innerHTML = html;
 
     announce('Saved');
+    jest.advanceTimersByTime(WINDOW);
 
     expect(ariaNotify).toHaveBeenCalledTimes(1);
   });
@@ -142,6 +147,7 @@ describe('announce() when the live region may be blocked', () => {
     document.body.innerHTML = '<main inert><div id="announce-this"></div></main>';
 
     announce('Saved');
+    jest.advanceTimersByTime(WINDOW);
 
     expect(ariaNotify).toHaveBeenCalledTimes(1);
   });
@@ -165,7 +171,7 @@ describe('announce() when the live region may be blocked', () => {
       '<main inert><div><div id="announce-this" aria-live="polite"></div></div></main>';
 
     announce('Saved');
-    jest.advanceTimersByTime(REGISTRATION_DELAY);
+    jest.advanceTimersByTime(WINDOW);
 
     expect(ariaNotify).toHaveBeenCalledTimes(1);
     expect(region().textContent).toBe('');
@@ -177,7 +183,7 @@ describe('announce() when the live region may be blocked', () => {
     openModal();
 
     const returned = announce('First announcement of the visit');
-    jest.advanceTimersByTime(REGISTRATION_DELAY);
+    jest.advanceTimersByTime(WINDOW);
 
     expect(ariaNotify).toHaveBeenCalledTimes(1);
     expect(returned).toBe(region());
@@ -210,7 +216,7 @@ describe('announce() when the live region may be blocked', () => {
     openModal();
 
     announce('During the modal');
-    jest.advanceTimersByTime(REGISTRATION_DELAY);
+    jest.advanceTimersByTime(WINDOW);
 
     expect(ariaNotify.mock.calls.map(([message]) => message)).toEqual(['During the modal']);
     expect(region().textContent).toBe('');
