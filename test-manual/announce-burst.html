@@ -152,7 +152,7 @@
       finishes.
     </p>
     <table id="t-part1"><thead><tr>
-      <th>Strategy</th><th>Result</th><th></th>
+      <th>Strategy</th><th>Result</th><th><span class="visually-hidden">Action</span></th>
     </tr></thead><tbody></tbody></table>
   </section>
 
@@ -168,7 +168,7 @@
 Two:   "Two: cart total is forty dollars."
 Three: "Three: free shipping unlocked."</div>
     <table id="t-part2"><thead><tr>
-      <th>Strategy</th><th>Gap</th><th>Heard</th><th>Order</th><th></th>
+      <th>Strategy</th><th>Gap</th><th>Heard</th><th>Order</th><th><span class="visually-hidden">Action</span></th>
     </tr></thead><tbody></tbody></table>
   </section>
 
@@ -188,7 +188,24 @@ Three: "Three: free shipping unlocked."</div>
       priority, matching the <code>assertive</code> calls in the main harness's modal cases.
     </p>
     <table id="t-part3"><thead><tr>
-      <th>Modal</th><th>Call target</th><th>Result</th><th></th>
+      <th>Modal</th><th>Call target</th><th>Result</th><th><span class="visually-hidden">Action</span></th>
+    </tr></thead><tbody></tbody></table>
+  </section>
+
+  <section>
+    <h2>Part 4 — How should a joined message be sent?</h2>
+    <p style="font-size:.93rem">
+      Joining a burst into one message settles which announcements are heard, but leaves
+      smaller questions open: whether the messages run together, whether a repeat is
+      dropped, whether clearing the live region cuts a long message short, and whether a
+      message survives focus moving at the same time.
+    </p>
+    <p style="font-size:.93rem">
+      Compare the rows that share a question. Fire each one once and let it finish before
+      you record.
+    </p>
+    <table id="t-part4"><thead><tr>
+      <th>Question</th><th>Case</th><th>Result</th><th><span class="visually-hidden">Action</span></th>
     </tr></thead><tbody></tbody></table>
   </section>
 
@@ -231,7 +248,7 @@ Three: "Three: free shipping unlocked."</div>
     el._clear = window.setTimeout(function () { el.textContent = ''; el._clear = null; }, CLEAR_DELAY);
   }
 
-  /* Faithful copy of applyMessage() in src/announce.ts for a registered region
+  /* Faithful copy of writeMessage() in src/announce.ts for a registered region
    * and distinct messages (the repeat marker never applies here). */
   function replaceWrite(el, message) {
     el.setAttribute('aria-live', 'polite');
@@ -356,17 +373,24 @@ Three: "Three: free shipping unlocked."</div>
       setup: function () {
         return function (m) { notify(m, 'high'); };
       }
-    },
-    notifyCoalesce: {
-      label: 'ariaNotify — normal, coalesced (150ms)', needsNotify: true,
-      mech: 'messages arriving within 150ms of the first are joined,\nthen sent once with document.ariaNotify(text, { priority: "normal" })',
-      setup: function () {
-        return coalescer(150, function (text) { notify(text, 'normal'); });
-      }
     }
   };
 
-  /* Takes a test. A test runs a strategy, or (Part 3) declares needsNotify itself. */
+  /* Joined, then sent with ariaNotify(). 150ms is what announce() uses; the others
+   * look for the shortest wait that works. Shortest first: the report relies on it.
+   * The 150ms id predates the others and is kept so that saved results still load. */
+  var WINDOWS = [['notifyJoin50', 50], ['notifyJoin100', 100], ['notifyCoalesce', 150]];
+  WINDOWS.forEach(function (w) {
+    STRATEGIES[w[0]] = {
+      label: 'ariaNotify — normal, coalesced (' + w[1] + 'ms)', needsNotify: true,
+      mech: 'messages arriving within ' + w[1] + 'ms of the first are joined,\nthen sent once with document.ariaNotify(text, { priority: "normal" })',
+      setup: function () {
+        return coalescer(w[1], function (text) { notify(text, 'normal'); });
+      }
+    };
+  });
+
+  /* Takes a test. A test runs a strategy, or (Parts 3 and 4) declares needsNotify itself. */
   function supported(test) {
     var needs = test.strategy ? STRATEGIES[test.strategy].needsNotify : test.needsNotify;
     return !needs || HAS_NOTIFY;
@@ -385,7 +409,8 @@ Three: "Three: free shipping unlocked."</div>
 
   var BURST = ['One: item added to cart.', 'Two: cart total is forty dollars.', 'Three: free shipping unlocked.'];
   var BURST_TESTS = [];
-  ['replace', 'append', 'alternate', 'spaced', 'coalesce', 'notify', 'notifyHigh', 'notifyCoalesce'].forEach(function (s) {
+  ['replace', 'append', 'alternate', 'spaced', 'coalesce', 'notify', 'notifyHigh',
+    'notifyJoin50', 'notifyJoin100', 'notifyCoalesce'].forEach(function (s) {
     [0, 50].forEach(function (gap) {
       BURST_TESTS.push({ id: 'b-' + s + '-' + gap, strategy: s, gap: gap });
     });
@@ -460,6 +485,121 @@ Three: "Three: free shipping unlocked."</div>
   ];
   var MODAL_NAMES = { native: 'Native <dialog>', aria: 'aria-modal pattern' };
 
+  /* ---------------------------------------------------------------- *
+   * Part 4 — details of sending a joined message.
+   *
+   * setup(steps) runs at page load, with the element that holds the panel's
+   * buttons, and returns fire(). `options` are the
+   * verdicts: [stored value, label for the tester, text for the report, class].
+   * ---------------------------------------------------------------- */
+  var PLAIN = ['Item added', 'Total forty dollars', 'Free shipping unlocked'];
+  var REPEAT = 'Item added to cart.';
+  var REPEAT_GAP = 4000;
+  var ONE_LONG = 'This is one long message. It is still being spoken well after half a second, ' +
+    'when the live region may be emptied. It has finished only if you hear the word complete.';
+  var FOCUS_MESSAGE = 'Payment details saved.';
+
+  var JOIN_OPTIONS = [
+    ['pauses', 'All three, with a pause between each', 'clear pauses', 'r-pass'],
+    ['run', 'All three, run together as one phrase', 'run together', 'r-warn'],
+    ['spoken', 'All three, but “period”, “dot” or “full stop” was spoken', 'punctuation spoken', 'r-warn'],
+    ['lost', 'One or more missing or cut off', 'message lost', 'r-fail'],
+    ['none', 'Nothing', 'silent', 'r-fail']
+  ];
+  var LONG_OPTIONS = [
+    ['finished', 'All of it, to the word “complete”', 'finished', 'r-pass'],
+    ['cut', 'It started but was cut off', 'cut off', 'r-fail'],
+    ['none', 'Nothing', 'silent', 'r-fail']
+  ];
+  var FOCUS_OPTIONS = [
+    ['both', 'The message and “Review order”', 'both heard', 'r-pass'],
+    ['cut', 'The message was cut off by “Review order”', 'message cut off', 'r-fail'],
+    ['focus', 'Only “Review order”', 'message lost', 'r-fail'],
+    ['message', 'Only the message', 'focus not spoken', 'r-warn'],
+    ['none', 'Nothing', 'silent', 'r-fail']
+  ];
+
+  function joinCase(id, label, separator) {
+    var text = PLAIN.join(separator);
+    return {
+      id: id, needsNotify: true, question: 'Pauses between joined messages', label: label,
+      mech: 'three messages with no punctuation of their own, joined by ' + JSON.stringify(separator) +
+        '\ndocument.ariaNotify(' + JSON.stringify(text) + ', { priority: "normal" })',
+      options: JOIN_OPTIONS,
+      setup: function () { return function () { notify(text, 'normal'); }; }
+    };
+  }
+
+  function longCase(id, label, clears) {
+    return {
+      id: id, needsNotify: false, question: 'Clearing a long message', label: label,
+      mech: 'one polite live region; one write:\n"' + ONE_LONG + '"\n' +
+        (clears ? 'region emptied 500ms later, as shipped' : 'control: the region is never emptied'),
+      options: LONG_OPTIONS,
+      setup: function () {
+        var a = makeRegion('announce-this');
+        return function () {
+          if (clears) replaceWrite(a, ONE_LONG);
+          else a.textContent = ONE_LONG;
+        };
+      }
+    };
+  }
+
+  function focusCase(id, label, delay) {
+    return {
+      id: id, needsNotify: true, question: 'A message sent as focus moves', label: label,
+      mech: 'on click:\n  move focus to the "Review order" button (it does nothing when pressed)\n  ' +
+        (delay ? delay + 'ms later' : 'same task') +
+        ': document.ariaNotify("' + FOCUS_MESSAGE + '", { priority: "normal" })',
+      options: FOCUS_OPTIONS,
+      setup: function (steps) {
+        var target = document.createElement('button');
+        target.type = 'button';
+        target.className = 'secondary';
+        target.textContent = 'Review order';
+        steps.appendChild(target);
+        return function () {
+          target.focus();
+          if (delay) window.setTimeout(function () { notify(FOCUS_MESSAGE, 'normal'); }, delay);
+          else notify(FOCUS_MESSAGE, 'normal');
+        };
+      }
+    };
+  }
+
+  var DETAIL_TESTS = [
+    joinCase('d-join-plain', 'Joined with a space', ' '),
+    joinCase('d-join-periods', 'Joined with a period and a space', '. '),
+    {
+      id: 'd-repeat', needsNotify: true, question: 'Repeats',
+      label: 'The same message twice, 4 seconds apart',
+      mech: 'on click:\n  document.ariaNotify("' + REPEAT + '", { priority: "normal" })\n  ' +
+        REPEAT_GAP + 'ms later, once the first has finished: the same call again',
+      options: [
+        ['both', 'Twice', 'both heard', 'r-pass'],
+        ['once', 'Once', 'second one silent', 'r-fail'],
+        ['none', 'Nothing', 'silent', 'r-fail']
+      ],
+      setup: function () {
+        return function () {
+          notify(REPEAT, 'normal');
+          window.setTimeout(function () { notify(REPEAT, 'normal'); }, REPEAT_GAP);
+        };
+      }
+    },
+    longCase('d-long-clear', 'Region emptied after 500ms (shipped)', true),
+    longCase('d-long-keep', 'Region never emptied', false),
+    focusCase('d-focus-same', 'Sent in the same task as the focus move', 0),
+    focusCase('d-focus-later', 'Sent 150ms after the focus move', 150)
+  ];
+
+  /* The option a tester picked, or undefined. */
+  function detailVerdict(t) {
+    var v = (results[t.id] || {}).verdict;
+    return t.options.filter(function (o) { return o[0] === v; })[0];
+  }
+
   var QUEUE_OPTIONS = [
     ['queued', 'First finished, then second'],
     ['cut', 'First cut off, then second'],
@@ -527,14 +667,17 @@ Three: "Three: free shipping unlocked."</div>
   /* ---------------------------------------------------------------- *
    * Tables
    * ---------------------------------------------------------------- */
-  function runCell(id, test) {
+  /* `name` tells the button apart from the others in a screen reader's list. */
+  function runCell(id, test, name) {
     var td = document.createElement('td');
     var b = document.createElement('button');
     b.type = 'button';
     b.className = 'secondary';
     var ok = supported(test);
     b.textContent = !ok ? 'unsupported' : id === activeId ? 'running' : 'run';
+    b.setAttribute('aria-label', b.textContent + ': ' + name);
     b.disabled = !ok || id === activeId;
+    b.setAttribute('data-test', id);
     b.addEventListener('click', function () { goTo(id); });
     td.appendChild(b);
     return td;
@@ -556,7 +699,7 @@ Three: "Three: free shipping unlocked."</div>
       tr.appendChild(cell(STRATEGIES[t.strategy].label));
       tr.appendChild(cell(v ? QUEUE_TEXT[v] : '—',
         v === 'queued' ? 'r-pass' : v === 'cut' ? 'r-warn' : v ? 'r-fail' : ''));
-      tr.appendChild(runCell(t.id, t));
+      tr.appendChild(runCell(t.id, t, STRATEGIES[t.strategy].label + ', long message'));
       body.appendChild(tr);
     });
   }
@@ -573,7 +716,7 @@ Three: "Three: free shipping unlocked."</div>
       tr.appendChild(cell(t.gap === 0 ? 'same task' : t.gap + 'ms'));
       tr.appendChild(cell(heardText(r), v === 'pass' ? 'r-pass' : v === 'partial' ? 'r-warn' : v ? 'r-fail' : ''));
       tr.appendChild(cell(orderText(r), r && r.order === 'out' ? 'r-fail' : ''));
-      tr.appendChild(runCell(t.id, t));
+      tr.appendChild(runCell(t.id, t, STRATEGIES[t.strategy].label + ', ' + (t.gap === 0 ? 'same task' : t.gap + 'ms apart')));
       body.appendChild(tr);
     });
   }
@@ -728,7 +871,7 @@ Three: "Three: free shipping unlocked."</div>
       tr.appendChild(cell(t.label));
       tr.appendChild(cell(v === 'yes' ? 'spoke' : v === 'no' ? 'SILENT' : '—',
         v === 'yes' ? 'r-pass' : v === 'no' ? 'r-fail' : ''));
-      tr.appendChild(runCell(t.id, t));
+      tr.appendChild(runCell(t.id, t, MODAL_NAMES[t.modal] + ', ' + t.label));
       body.appendChild(tr);
     });
   }
@@ -814,6 +957,35 @@ Three: "Three: free shipping unlocked."</div>
     return box;
   }
 
+  function renderPart4() {
+    var body = document.querySelector('#t-part4 tbody');
+    body.textContent = '';
+    DETAIL_TESTS.forEach(function (t) {
+      var v = detailVerdict(t);
+      var tr = document.createElement('tr');
+      if (t.id === activeId) tr.className = 'current';
+      tr.appendChild(cell(t.question));
+      tr.appendChild(cell(t.label));
+      tr.appendChild(cell(v ? v[2] : '—', v ? v[3] : ''));
+      tr.appendChild(runCell(t.id, t, t.question + ', ' + t.label));
+      body.appendChild(tr);
+    });
+  }
+
+  function renderDetail(t) {
+    return panel(t.question + ' — ' + t.label, t.mech, function () {
+      var fire;
+      var steps = fireButton('Send', function () { fire(); });
+      fire = t.setup(steps);
+      return steps;
+    }, function (fs) {
+      fs.appendChild(radioRow('qd', 'Result:', t.options, (results[t.id] || {}).verdict, function (v) {
+        results[t.id] = { verdict: v };
+        save(); renderPart4();
+      }));
+    });
+  }
+
   function renderActive() {
     var host = document.getElementById('active');
     host.textContent = '';
@@ -828,7 +1000,8 @@ Three: "Three: free shipping unlocked."</div>
     var q = QUEUE_TESTS.filter(function (t) { return t.id === activeId; })[0];
     var b = BURST_TESTS.filter(function (t) { return t.id === activeId; })[0];
     var m = MODAL_TESTS.filter(function (t) { return t.id === activeId; })[0];
-    var t = q || b || m;
+    var d = DETAIL_TESTS.filter(function (t) { return t.id === activeId; })[0];
+    var t = q || b || m || d;
     if (t && !supported(t)) {
       host.textContent = 'This browser does not implement ariaNotify(), so ' +
         (t.strategy ? STRATEGIES[t.strategy].label : t.label) + ' cannot run here.';
@@ -837,7 +1010,70 @@ Three: "Three: free shipping unlocked."</div>
     if (q) return host.appendChild(renderQueue(q));
     if (b) return host.appendChild(renderBurst(b));
     if (m) return host.appendChild(renderModal(m));
+    if (d) return host.appendChild(renderDetail(d));
     host.textContent = 'Unknown test: ' + activeId;
+  }
+
+  /* ---------------------------------------------------------------- *
+   * What the Part 4 results mean together. Says nothing when the rows needed
+   * to answer a question haven't been run.
+   * ---------------------------------------------------------------- */
+  function detailReadings() {
+    var out = [];
+    var v = function (id) { return (results['d-' + id] || {}).verdict; };
+
+    var plain = v('join-plain'), periods = v('join-periods');
+    if (periods === 'spoken') {
+      out.push('**Pauses:** the added period was read aloud, so it does harm on this pairing.');
+    } else if (plain && periods === 'pauses') {
+      out.push(plain === 'pauses'
+        ? '**Pauses:** joined messages were separate either way, so added periods make no difference here.'
+        : '**Pauses:** joined messages were clearly separate only with added periods, so keep them.');
+    } else if (plain && periods === 'run') {
+      out.push('**Pauses:** added periods did not separate joined messages here' +
+        (plain === 'pauses' ? ', and a space alone did.' : '.'));
+    } else if (plain && periods) {
+      out.push('**Pauses:** the message joined with periods was not all heard, so it says nothing about pauses.');
+    }
+
+    var repeat = v('repeat');
+    if (repeat === 'both') {
+      out.push('**Repeats:** an identical message sent 4 seconds apart was spoken again. ' +
+        'Quicker repeats are not tested here.');
+    } else if (repeat === 'once') {
+      out.push('**Repeats:** the second of two identical messages was dropped, so ariaNotify() ' +
+        'needs the same repeat handling as the live region.');
+    } else if (repeat === 'none') {
+      out.push('**Repeats:** neither message was spoken, so ariaNotify() may not be spoken at all ' +
+        'on this pairing.');
+    }
+
+    var clear = v('long-clear'), keep = v('long-keep');
+    if (clear === 'finished') {
+      out.push('**Clearing:** emptying the region after 500ms did not cut the long message off.');
+    } else if (clear && keep === 'finished') {
+      out.push('**Clearing:** emptying the region after 500ms is what stopped the long message being heard in full.');
+    } else if (clear && keep) {
+      out.push('**Clearing:** the long message was not heard in full even when the region was never ' +
+        'emptied, so something else is stopping it.');
+    }
+
+    var same = v('focus-same'), later = v('focus-later');
+    var got = function (x) { return x === 'both' || x === 'message'; };
+    if (got(same) && got(later)) {
+      out.push('**Focus:** a message survives a focus move at the same moment, and 150ms later.');
+    } else if (same && got(later)) {
+      out.push('**Focus:** with a focus move, a message was heard in full only when sent 150ms later. ' +
+        'Where announce() joins, its wait already avoids this.');
+    } else if (same && later) {
+      // The repeat case sends with no focus move, so it shows whether ariaNotify() speaks at all.
+      out.push(got(same) || same === 'cut' || later === 'cut' || repeat === 'both' || repeat === 'once'
+        ? '**Focus:** a message sent 150ms after a focus move was not heard in full, so an ' +
+          'announcement made alongside one is at risk on this pairing.'
+        : '**Focus:** neither message was heard, but nothing here shows that ariaNotify() is spoken ' +
+          'without a focus move. Run the repeat case before blaming focus.');
+    }
+    return out;
   }
 
   /* ---------------------------------------------------------------- *
@@ -931,6 +1167,16 @@ Three: "Three: free shipping unlocked."</div>
       if (robust.length) {
         out.push('**Survives both timings:** ' + robust.map(function (s) { return STRATEGIES[s].label; }).join(', '));
       }
+      // Only once every window has been run: a shorter one might work too.
+      var allRun = WINDOWS.every(function (w) {
+        return BURST_TESTS.every(function (t) {
+          return t.strategy !== w[0] || burstVerdict(results[t.id]) !== null;
+        });
+      });
+      var shortest = WINDOWS.filter(function (w) { return robust.indexOf(w[0]) !== -1; })[0];
+      if (allRun && shortest) {
+        out.push('**Shortest window that worked:** ' + STRATEGIES[shortest[0]].label);
+      }
     }
 
     out.push('', '### Part 3 — announcing while a modal is open (issue #34)', '');
@@ -967,6 +1213,16 @@ Three: "Three: free shipping unlocked."</div>
       out.push('**document.ariaNotify() was silent after the dialog closed.** That is worse than ' +
         'issue #34: one modal would silence the page for the rest of the session.');
     }
+
+    out.push('', '### Part 4 — sending a joined message', '');
+    out.push('| Question | Case | Result |', '|---|---|---|');
+    DETAIL_TESTS.forEach(function (t) {
+      var v = detailVerdict(t);
+      out.push('| ' + t.question + ' | ' + t.label + ' | ' +
+        (v ? v[2] : supported(t) ? 'not run' : 'unsupported') + ' |');
+    });
+
+    detailReadings().forEach(function (text) { out.push('', text); });
     return out.join('\n');
   }
 
@@ -991,6 +1247,7 @@ Three: "Three: free shipping unlocked."</div>
   renderPart1();
   renderPart2();
   renderPart3();
+  renderPart4();
   renderActive();
 })();
 </script>

@@ -317,7 +317,7 @@ each message with `document.ariaNotify()`:
 |---|---|---|
 | ariaNotify — normal | 1, 2 | `{ priority: "normal" }`, one call per message |
 | ariaNotify — high | 1, 2 | `{ priority: "high" }`, expected to interrupt |
-| ariaNotify — normal, coalesced | 2 | Messages within 150ms joined, then one call |
+| ariaNotify — normal, coalesced | 2 | Messages within 50ms, 100ms or 150ms joined, then one call |
 
 They share tables with the live region strategies so one run compares both.
 The question they answer is whether `ariaNotify()` can replace the live region
@@ -326,6 +326,15 @@ are disabled where the browser does not implement `ariaNotify()`, and the
 report records whether it did. Browser support is not screen reader support:
 the browser can dispatch a notification that the screen reader never speaks,
 so each pairing still has to be measured.
+
+When `announce()` joins messages, it does so over 150ms, so they are spoken at least
+that late. The 50ms and 100ms rows show whether a shorter wait would do. Once every
+window has been run, the report names the shortest that delivered all three messages
+at both timings. The slower burst takes 100ms to arrive, so expect the 50ms window to
+split it: that row shows what a listener loses when a window is too short. The 100ms
+window closes just as the last message arrives, so timing can go either way. Run that
+row a few times before trusting a pass. If a shorter window works on every pairing,
+150ms can come down.
 
 High priority is there to confirm the priority setting is honored at all. If
 normal and high sound the same, the report says so.
@@ -354,6 +363,20 @@ verdict buttons. The report states whether `document` is enough, or whether
 `announce()` has to call `ariaNotify()` on the open modal. Running the live
 region control in the same session means a run that does not reproduce #34 says
 so, and doesn't pass as a fix.
+
+### Part 4: sending a joined message
+
+Each question compares the rows that share it, apart from repeats, which is one row.
+
+| Case | What it does | What the result decides |
+|---|---|---|
+| Joined with a space | Three messages with no punctuation, sent as one | The control. If it already has clear pauses, added periods do nothing on this pairing |
+| Joined with a period and a space | The same three, with a period after the first two | Whether to keep adding periods. Clear pauses only here means they are needed; hearing "period", "dot" or "full stop" means they do harm |
+| The same message twice | Two identical `ariaNotify()` calls, 4 seconds apart, so the first has finished | Whether `ariaNotify()` needs the repeat handling the live region has. It does if the second is silent. Hearing both covers slow repeats only. This row also shows whether `ariaNotify()` is spoken at all without a focus move, so run it before the focus rows |
+| Region emptied after 500ms | One long message through the live region, cleared as shipped | Whether the 500ms clear is long enough. A joined message is longer than most, so a cut-off here affects bursts that fall back to the live region |
+| Region never emptied | The same message with no clear | The control. If this is cut off too, the clear is not the cause |
+| Sent in the same task as the focus move | Moves focus to a button and calls `ariaNotify()` at once | Whether a focus change drops or interrupts a message sent at the same moment |
+| Sent 150ms after the focus move | The same, 150ms later, which is when `announce()` would send it if it is joining messages | Whether `announce()` is affected in practice. If only the same-task row fails, the wait already avoids the problem |
 
 All live region messages are polite. Assertive interrupts by design, so whether it should
 bypass a queue is a separate decision from whether queuing works.
