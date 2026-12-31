@@ -714,6 +714,25 @@ const CASES = [
         openFauxModal(sb, () => announce('Security code is incorrect', 'assertive'), false);
       }
     }]
+  },
+  {
+    id: 'modal-key',
+    api: 'announce',
+    group: 'announce() with a modal dialog open',
+    title: 'Only the latest announcement for a key is heard',
+    do: 'Click “Open modal”, then click “Submit” in the dialog. Listen, then close the dialog and record.',
+    hear: '“Filters applied”, a pause, then “3 results”.',
+    not: '“12 results” being spoken. It shares a key with “3 results”, so it should be dropped. Missing “Filters applied” is also a failure: it has no key, so nothing should replace it.',
+    note: 'Submit makes three announcements at once: “12 results” and “3 results” with the same key, and “Filters applied” between them with none. Keys only apply while announcements are being joined, which needs a browser that supports document.ariaNotify(). In one that does not, this case is silent, because the dialog blocks the live region.',
+    sandbox: MODAL_SANDBOX,
+    actions: [{
+      label: 'Open modal',
+      run: (sb) => openModal(sb, () => {
+        announce('12 results', 'polite', { key: 'results' });
+        announce('Filters applied');
+        announce('3 results', 'polite', { key: 'results' });
+      })
+    }]
   }
 ];
 

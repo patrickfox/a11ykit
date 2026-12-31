@@ -169,6 +169,74 @@ describe('joining announcements made close together', () => {
   });
 });
 
+describe('keys', () => {
+  test('only the latest announcement for a key is heard, in its own place and politeness', () => {
+    announce('12 results', 'assertive', { key: 'results' });
+    announce('Filters applied');
+    announce('3 results', 'polite', { key: 'results' });
+    jest.advanceTimersByTime(WINDOW);
+
+    expect(sent()).toEqual([['Filters applied. 3 results', { priority: 'normal' }]]);
+  });
+
+  test('a later assertive announcement for a key is spoken first', () => {
+    announce('Saving', 'polite', { key: 'save' });
+    announce('3 results');
+    announce('Save failed', 'assertive', { key: 'save' });
+    jest.advanceTimersByTime(WINDOW);
+
+    expect(sent()).toEqual([['Save failed. 3 results', { priority: 'high' }]]);
+  });
+
+  test('announcements with different keys, or none, are all heard', () => {
+    announce('One', 'polite', { key: 'a' });
+    announce('Two', 'polite', { key: 'b' });
+    announce('Three');
+    announce('Four', 'polite', {});
+    announce('Five', 'polite', { key: '' });
+    announce('Six', 'polite', { key: '' });
+    jest.advanceTimersByTime(WINDOW);
+
+    expect(sent()).toEqual([['One. Two. Three. Four. Five. Six', { priority: 'normal' }]]);
+  });
+
+  test('an empty announcement does not drop an earlier one with the same key', () => {
+    announce('3 results', 'polite', { key: 'results' });
+    announce('', 'polite', { key: 'results' });
+    jest.advanceTimersByTime(WINDOW);
+
+    expect(sent()).toEqual([['3 results', { priority: 'normal' }]]);
+  });
+
+  test('a key has no effect across batches', () => {
+    announce('12 results', 'polite', { key: 'results' });
+    jest.advanceTimersByTime(WINDOW);
+    announce('3 results', 'polite', { key: 'results' });
+    jest.advanceTimersByTime(WINDOW);
+
+    expect(sent().map(([message]: any) => message)).toEqual(['12 results', '3 results']);
+  });
+
+  test('a key has no effect when the live region is reachable', () => {
+    closeModal();
+    announce('Ready');
+    jest.advanceTimersByTime(REGISTRATION_DELAY);
+
+    announce('12 results', 'polite', { key: 'results' });
+    expect(region().textContent).toBe('12 results');
+    announce('3 results', 'polite', { key: 'results' });
+    expect(region().textContent).toBe('3 results');
+    expect(sent()).toEqual([]);
+  });
+
+  test.each([null, undefined])('options of %s are ignored', (options) => {
+    expect(() => announce('Saved', 'polite', options as any)).not.toThrow();
+    jest.advanceTimersByTime(WINDOW);
+
+    expect(sent()).toEqual([['Saved', { priority: 'normal' }]]);
+  });
+});
+
 describe('choosing how to deliver when the batch is sent', () => {
   /** Leaves a registered, empty live region on the page. */
   const registerRegion = (): void => {
