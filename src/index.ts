@@ -4,3 +4,4 @@ export { ariaHide, ariaUnhide } from './aria-hide';
 export { prefersReducedMotion, watchReducedMotion } from './prefers-reduced-motion';
 export type { WatchReducedMotionOptions } from './prefers-reduced-motion';
 export type { AccessOptions } from './access';
+export type { AnnounceOptions } from './announce';

@@ -1,5 +1,15 @@
 type Manners = 'polite' | 'assertive';
-type Announcement = { message: string; manners: Manners };
+type Announcement = { message: string; manners: Manners; key?: string };
+
+export interface AnnounceOptions {
+  /**
+   * Marks announcements about the same thing, such as a changing result count.
+   * When announcements are being joined, a later one replaces an earlier one
+   * with the same key, so only the latest is heard. Otherwise it has no effect.
+   * An empty key is the same as none.
+   */
+  key?: string;
+}
 
 const ANNOUNCER_ID = 'announce-this';
 const ANNOUNCER_STYLE =
@@ -238,14 +248,20 @@ const sendBatch = (): void => {
  *
  * Uses a live region. When a native modal or `inert` blocks the live region and
  * the browser supports `document.ariaNotify()`, uses that instead, and joins
- * announcements made within 150ms so that all of them are heard.
+ * announcements made within 150ms so that none cuts another off.
  *
  * @param message - The text to speak. Markup is treated as literal text.
  * @param manners - `'polite'` (the default) or `'assertive'`.
+ * @param options - When announcements are being joined, `key` keeps only the latest
+ * of those that share it.
  * @returns The live region, which stays empty when `ariaNotify()` is used.
  * **Deprecated:** the return value will be removed in a future release. Don't rely on it.
  */
-export const announce = (message: string, manners?: string): HTMLElement => {
+export const announce = (
+  message: string,
+  manners?: string,
+  options?: AnnounceOptions
+): HTMLElement => {
   const validManners: Manners = isValidManners(manners) ? manners : 'polite';
   const region = ensureRegion(validManners);
 
@@ -265,7 +281,9 @@ export const announce = (message: string, manners?: string): HTMLElement => {
       batch = [];
       window.setTimeout(sendBatch, JOIN_WINDOW);
     }
-    batch.push({ message: text, manners: validManners });
+    const key = options?.key;
+    batch = batch.filter((earlier) => !key || earlier.key !== key);
+    batch.push({ message: text, manners: validManners, key });
   }
 
   return region;

@@ -374,7 +374,8 @@ which is what makes this worth measuring rather than reasoning about.
 Group 6 covers it. 6.1 to 6.4 use a native `<dialog>` opened with
 `showModal()`, where the browser enforces the blocking. 6.5 to 6.7 use the
 `role="dialog" aria-modal="true"` pattern most modal libraries still ship,
-where the author does it by hand.
+where the author does it by hand. 6.8 goes back to a native `<dialog>` to check
+that only the latest announcement for a key is heard.
 
 | Case | Chromium macOS / VO | WebKit macOS / VO | Chrome Win 11 / NVDA | Chrome Win 11 / JAWS |
 |---|---|---|---|---|
@@ -385,9 +386,12 @@ where the author does it by hand.
 | 6.5 `aria-hidden` background, region outside it | **silent** | — | — | — |
 | 6.6 `aria-hidden` background, region inside it | silent, then spoke once revealed | — | — | — |
 | 6.7 `aria-modal` only, nothing hidden | not yet run | — | — | — |
+| 6.8 Only the latest announcement for a key | not yet run | — | — | — |
 
 One pairing so far: VoiceOver on macOS with Brave. The environment fields were
-left empty on that run, so the exact versions are not recorded.
+left empty on that run, so the exact versions are not recorded. These results are
+from 2.0.0, before `announce()` used `document.ariaNotify()` for native dialogs, so
+6.1 and 6.2 need running again.
 
 **A region in `document.body` is not announced while a modal is open, and the
 same region inside the dialog is.** 6.1 is the tightest evidence: the priming
