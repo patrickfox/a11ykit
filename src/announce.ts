@@ -103,6 +103,46 @@ const writeMessage = (announcer: HTMLElement, message: string, manners: Manners)
   applyMessage(announcer, message, manners);
 };
 
+/** Not in TypeScript's DOM types yet. */
+type NotifyingDocument = Document & {
+  ariaNotify?: (message: string, options?: { priority: 'normal' | 'high' }) => void;
+};
+
+/**
+ * Whether an open native modal, or `inert`, keeps screen readers from the live
+ * region.
+ *
+ * With stacked modals, a region inside the top one is reported as blocked
+ * because of the one beneath. That is harmless: ariaNotify() still speaks.
+ */
+const isBlocked = (announcer: HTMLElement): boolean => {
+  const inert = announcer.closest('[inert]');
+  try {
+    const modals = Array.from(document.querySelectorAll('dialog:modal'));
+    return (
+      modals.some((modal) => !modal.contains(announcer)) ||
+      // A modal escapes the inertness of its ancestors, so `inert` only counts
+      // when it is on or inside the modal, or when there is no modal.
+      (!!inert && !modals.some((modal) => modal !== inert && inert.contains(modal)))
+    );
+  } catch {
+    // `:modal` is not supported here (jsdom, for one). An announcement must
+    // never throw because of that, so carry on as if no modal were open.
+    return !!inert;
+  }
+};
+
+/**
+ * Asks screen readers to speak a message, without moving focus.
+ *
+ * Uses a live region. When a native modal or `inert` blocks the live region and
+ * the browser supports `document.ariaNotify()`, uses that instead.
+ *
+ * @param message - The text to speak. Markup is treated as literal text.
+ * @param manners - `'polite'` (the default) or `'assertive'`.
+ * @returns The live region, which stays empty when `ariaNotify()` is used.
+ * **Deprecated:** the return value will be removed in a future release. Don't rely on it.
+ */
 export const announce = (message: string, manners?: string): HTMLElement => {
   const validManners: Manners = isValidManners(manners) ? manners : 'polite';
 
@@ -125,6 +165,17 @@ export const announce = (message: string, manners?: string): HTMLElement => {
       clearTimeout(registrationTimer);
       registrationTimer = null;
     }
+  }
+
+  const doc = document as NotifyingDocument;
+  if (doc.ariaNotify && isBlocked(announcer)) {
+    // Called on the document because calls on elements behind a modal are silent.
+    doc.ariaNotify(message, { priority: validManners === 'assertive' ? 'high' : 'normal' });
+    // Drops a message still waiting for the region to register, as a later
+    // announcement always has. `registered` is left alone, so a region created
+    // here still gets its delay before it is first written to.
+    pending = null;
+    return announcer;
   }
 
   if (registered === announcer) {
