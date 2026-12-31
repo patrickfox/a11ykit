@@ -173,7 +173,7 @@
 </div>
 
 <script type="module">
-import { access, announce, ariaHide, ariaUnhide, prefersReducedMotion, watchReducedMotion }
+import { access, announce, ariaHide, configureAnnounce, ariaUnhide, prefersReducedMotion, watchReducedMotion }
   from '../dist/a11ykit.esm.js';
 
 const STORE = 'a11ykit-harness-v1';
@@ -181,7 +181,7 @@ const STORE = 'a11ykit-harness-v1';
 /* ------------------------------------------------------------------ *
  * Modal dialog helpers.
  *
- * Used only by the modal group at the end of CASES. They live here so each
+ * Used by the modal and configureAnnounce() groups in CASES. They live here so each
  * case stays readable as one scenario rather than one scenario plus its
  * scaffolding.
  * ------------------------------------------------------------------ */
@@ -723,7 +723,7 @@ const CASES = [
     do: 'Click “Open modal”, then click “Submit” in the dialog. Listen, then close the dialog and record.',
     hear: '“Filters applied”, a pause, then “3 results”.',
     not: '“12 results” being spoken. It shares a key with “3 results”, so it should be dropped. Missing “Filters applied” is also a failure: it has no key, so nothing should replace it.',
-    note: 'Submit makes three announcements at once: “12 results” and “3 results” with the same key, and “Filters applied” between them with none. Keys only apply while announcements are being joined, which needs a browser that supports document.ariaNotify(). In one that does not, this case is silent, because the dialog blocks the live region.',
+    note: 'Submit makes three announcements at once: “12 results” and “3 results” with the same key, and “Filters applied” between them with none. Keys only apply while announcements are being joined, which, with no setting, needs a browser that supports document.ariaNotify(). In one that does not, this case is silent, because the dialog blocks the live region.',
     sandbox: MODAL_SANDBOX,
     actions: [{
       label: 'Open modal',
@@ -733,6 +733,93 @@ const CASES = [
         announce('3 results', 'polite', { key: 'results' });
       })
     }]
+  },
+  {
+    id: 'modal-joined',
+    api: 'announce',
+    group: 'announce() with a modal dialog open',
+    title: 'Announcements made close together are all heard',
+    do: 'Click “Open modal”, then click “Submit” in the dialog. Listen, then close the dialog and record.',
+    hear: '“Payment failed”, then “Checking card”, then “2 attempts left”, with a pause between each.',
+    not: 'Any of the three missing, or run together as one phrase. “Payment failed” is assertive, so it comes first even though it was announced second.',
+    note: 'With no setting, joining needs a browser that supports document.ariaNotify(). In one that does not, this case is silent, because the dialog blocks the live region.',
+    sandbox: MODAL_SANDBOX,
+    actions: [{
+      label: 'Open modal',
+      run: (sb) => openModal(sb, () => {
+        announce('Checking card');
+        announce('Payment failed', 'assertive');
+        announce('2 attempts left');
+      })
+    }]
+  },
+
+  /* ------------------------------------------------------------------ *
+   * configureAnnounce().
+   *
+   * Last on the page because the setting stays on until the page reloads, so
+   * it would change the result of any case run after it.
+   * ------------------------------------------------------------------ */
+  {
+    id: 'configure-arianotify',
+    api: 'configureAnnounce',
+    group: 'configureAnnounce(config)',
+    title: '“ariaNotify” joins announcements with no modal open',
+    do: 'Click “Use ariaNotify and announce”.',
+    hear: '“Upload failed”, then “Uploading”, then “3 files left”, with a pause between each.',
+    not: 'Only the last one. That is what the live region does with a burst, so it would mean the setting had no effect.',
+    note: 'The setting stays on until the page reloads. Run this group last, and reload before running any other case. In a browser without document.ariaNotify(), the joined message goes through the live region and should still be heard.',
+    actions: [{
+      label: 'Use ariaNotify and announce',
+      run: () => {
+        configureAnnounce({ transport: 'ariaNotify' });
+        announce('Uploading');
+        announce('Upload failed', 'assertive');
+        announce('3 files left');
+      }
+    }]
+  },
+  {
+    id: 'configure-aria-modal',
+    api: 'configureAnnounce',
+    group: 'configureAnnounce(config)',
+    title: '“ariaNotify” is heard inside a custom aria-modal dialog',
+    do: 'Click “Use ariaNotify and open faux modal”, then click “Submit” in the panel. Listen, then close the panel and record.',
+    hear: '“Postcode is not recognised”.',
+    not: 'Silence. The “aria-hidden background, region outside the hidden subtree” case makes the same announcement without the setting. If that one is silent and this one speaks, the setting is the fix for custom dialogs.',
+    note: 'Needs a browser that supports document.ariaNotify(). Reload before running any other group.',
+    sandbox: FAUX_MODAL_SANDBOX,
+    actions: [{
+      label: 'Use ariaNotify and open faux modal',
+      run: (sb) => {
+        configureAnnounce({ transport: 'ariaNotify' });
+        openFauxModal(sb, () => announce('Postcode is not recognised', 'assertive'));
+      }
+    }]
+  },
+  {
+    id: 'configure-live-region',
+    api: 'configureAnnounce',
+    group: 'configureAnnounce(config)',
+    title: '“live-region” turns ariaNotify() off',
+    do: 'Click “Use live region and announce” and listen. Then click “Open modal”, and in the dialog click “Submit”. Listen, then close the dialog and record.',
+    hear: '“Draft saved” the first time, then nothing from inside the dialog.',
+    not: '“Email address is required” being spoken from inside the dialog, which would mean ariaNotify() was still used. Not hearing “Draft saved” is also a failure.',
+    note: 'Silence in the dialog is the expected cost of this setting: it restores the 2.0 behaviour, for browsers that accept ariaNotify() calls but do not speak them. Only meaningful in a browser that supports document.ariaNotify(), since the dialog is silent without it anyway. Click the buttons in order, because the first one makes the setting. Reload before running any other group.',
+    sandbox: MODAL_SANDBOX,
+    actions: [
+      {
+        label: 'Use live region and announce',
+        run: () => {
+          configureAnnounce({ transport: 'live-region' });
+          announce('Draft saved');
+        }
+      },
+      {
+        label: 'Open modal',
+        run: (sb) => openModal(sb, () => announce('Email address is required', 'assertive'))
+      }
+    ]
   }
 ];
 

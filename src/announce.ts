@@ -144,8 +144,40 @@ const JOIN_WINDOW = 150;
 
 let batch: Announcement[] | null = null;
 
+type Transport = 'ariaNotify' | 'live-region';
+
+export interface AnnounceConfig {
+  /**
+   * - `'ariaNotify'` joins every announcement and sends it through
+   *   `document.ariaNotify()`, or through the live region where the browser
+   *   doesn't support that. Use it for custom `aria-modal` dialogs, which can't
+   *   be detected reliably.
+   * - `'live-region'` never uses `ariaNotify()`. Use it where a browser accepts
+   *   `ariaNotify()` calls but doesn't speak them. Announcements are
+   *   then silent while a native modal or `inert` blocks the live region.
+   */
+  transport: Transport;
+}
+
+let transport: Transport | undefined;
+
+/**
+ * Chooses how announcements are delivered across the app. Optional: call it once
+ * at startup. Unrecognized values are ignored.
+ *
+ * Without it, announcements use the live region, or `ariaNotify()` when a native
+ * modal or `inert` blocks the live region.
+ */
+export const configureAnnounce = (config: AnnounceConfig): void => {
+  const value = config?.transport;
+  if (value === 'ariaNotify' || value === 'live-region') {
+    transport = value;
+  }
+};
+
 const canNotify = (region: HTMLElement): boolean =>
-  !!(document as NotifyingDocument).ariaNotify && isBlocked(region);
+  !!(document as NotifyingDocument).ariaNotify &&
+  (transport ? transport === 'ariaNotify' : isBlocked(region));
 
 /** Finds the live region, creating it if the page doesn't have one. */
 const ensureRegion = (manners: Manners): HTMLElement => {
@@ -231,7 +263,8 @@ const sendBatch = (): void => {
     )
     .join('');
 
-  // Decided now, not when the batch started: a modal may have closed since.
+  // Decided now, not when the batch started: a modal may have closed since, or
+  // the setting changed.
   const region = ensureRegion(manners);
   if (canNotify(region)) {
     // Called on the document because calls on elements behind a modal are silent.
@@ -248,7 +281,8 @@ const sendBatch = (): void => {
  *
  * Uses a live region. When a native modal or `inert` blocks the live region and
  * the browser supports `document.ariaNotify()`, uses that instead, and joins
- * announcements made within 150ms so that none cuts another off.
+ * announcements made within 150ms so that none cuts another off. To choose one
+ * way for the whole app, see `configureAnnounce()`.
  *
  * @param message - The text to speak. Markup is treated as literal text.
  * @param manners - `'polite'` (the default) or `'assertive'`.
@@ -265,7 +299,7 @@ export const announce = (
   const validManners: Manners = isValidManners(manners) ? manners : 'polite';
   const region = ensureRegion(validManners);
 
-  if (!batch && !canNotify(region)) {
+  if (!batch && transport !== 'ariaNotify' && !canNotify(region)) {
     announceInRegion(region, { message, manners: validManners });
     return region;
   }
@@ -276,8 +310,12 @@ export const announce = (
     if (!batch) {
       // Drops a message still waiting for the region to register, as a later
       // announcement always has. `registered` is left alone, so a region created
-      // here still gets its delay before it is first written to.
-      pending = null;
+      // here still gets its delay before it is first written to. When the batch
+      // is bound for the region, the waiting message is kept: dropping it would
+      // put off registration, and a steady stream would never be heard.
+      if (canNotify(region)) {
+        pending = null;
+      }
       batch = [];
       window.setTimeout(sendBatch, JOIN_WINDOW);
     }
