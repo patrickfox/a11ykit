@@ -440,7 +440,10 @@ the modal is up and recovers on its own afterwards.
 
 `announce()` adopts an existing `#announce-this` instead of creating its own, so
 placing that element inside the dialog works today with no change to the
-library. That is what 6.4 measures. 6.6 is the limit: a region inside a subtree
+library. That is what 6.4 measures. Set `aria-live` on it before adding it:
+VoiceOver with Safari 27.3.1 stayed silent, even on later announcements, when
+`announce()` was left to set it on a plain `<div>`, and spoke when it was there
+from the start. 6.6 is the limit: a region inside a subtree
 the author later hides goes silent again. Containment decides this, not the
 dialog.
 
@@ -449,6 +452,14 @@ where the browser supports it, which Part 3 of the burst rig heard with both
 kinds of modal open on VoiceOver with Brave. Moving the region into the open
 modal was considered and rejected. The remaining pairings still need a run; see
 [#34](https://github.com/patrickfox/a11ykit/issues/34).
+
+### Press buttons from the keyboard
+
+In 6.5, 6.7 and 7.2, press Submit from the keyboard. With VoiceOver and Safari
+27.3.1, a live region outside an open `aria-modal` dialog was silent when Submit
+was pressed with Enter and heard when it was clicked with the mouse. Waiting a
+second before announcing made no difference. Focus may be why, since clicking a
+button in Safari doesn't focus it, but that hasn't been tested.
 
 ## Browsers without inert
 

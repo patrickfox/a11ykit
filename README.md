@@ -297,6 +297,8 @@ function openDialog() {
 
   const region = document.createElement('div');
   region.id = 'announce-this';
+  // Set this before adding the region, or Safari won't announce it
+  region.setAttribute('aria-live', 'polite');
   region.style.cssText =
     'position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden;';
   dialog.append(region);
@@ -333,7 +335,9 @@ configureAnnounce({ transport: 'ariaNotify' });
 **Use `'ariaNotify'` if your app has custom modals**, meaning
 `role="dialog"` with `aria-modal="true"` in place of a native `<dialog>`. They can
 silence the live region too, but `announce()` can't detect them reliably, so it
-doesn't try.
+doesn't try. In Safari with VoiceOver, for example, an announcement was silent
+when a button in the dialog was pressed from the keyboard, but heard when it was
+clicked with a mouse. Test these dialogs with the keyboard.
 
 This setting affects every announcement, not only those made during a modal:
 - Each one waits 150ms, so that others can be joined to it.
