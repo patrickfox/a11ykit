@@ -164,7 +164,7 @@
             <p>“Address saved”</p>
           </div>
         </div>
-        <p id="support" hidden>Your browser doesn't have ARIA Notify, which A11yKit needs here, so both buttons will be silent. Try Chrome or Edge 141, Firefox 150, or Safari 27 on macOS 27, or anything newer.</p>
+        <p id="support" hidden>Your browser doesn't have ARIA Notify, which A11yKit needs here, so both buttons will be silent. Try Chrome or Edge 141, Firefox 150, or Safari 27 on macOS 27 or iOS 27, or anything newer.</p>
         <button type="button" id="open">Open the demo dialog</button>
       </div>
     </div>
@@ -242,7 +242,7 @@ saveButton.addEventListener('click', async () =&gt; {
     <div>
       <h2 id="tested-title">Tested by listening</h2>
       <p>Automated tests can check the page's code, but they can't tell you whether anything was spoken. So each release is also tested by hand with real screen readers.</p>
-      <p>Firefox, Edge and mobile screen readers haven't been tested yet. If you use one of them, <a href="./test-manual/">run the test harness</a>. It tells you what you should hear at each step, and can open a GitHub issue with your results filled in.</p>
+      <p>Firefox, Edge and Android screen readers haven't been tested yet. If you use one of them, <a href="./test-manual/">run the test harness</a>. It tells you what you should hear at each step, and can open a GitHub issue with your results filled in.</p>
     </div>
     <div class="scroll" tabindex="0" role="region" aria-labelledby="tested-caption">
       <table>
@@ -253,6 +253,7 @@ saveButton.addEventListener('click', async () =&gt; {
           <tr><th scope="row">VoiceOver</th><td>Brave</td><td>macOS 26</td></tr>
           <tr><th scope="row">NVDA 2026</th><td>Chrome 159</td><td>Windows 11</td></tr>
           <tr><th scope="row">JAWS 2026</th><td>Chrome 159</td><td>Windows 11</td></tr>
+          <tr><th scope="row">VoiceOver</th><td>Chrome</td><td>iOS 27</td></tr>
         </tbody>
       </table>
     </div>
