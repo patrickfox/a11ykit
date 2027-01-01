@@ -18,12 +18,38 @@ A11yKit is a lightweight, JS accessibility (a11y) library that provides essentia
 - ⚡ **Lightweight** - Minimal footprint, no dependencies
 - ✅ **Well Tested** - Comprehensive Jest test suite, plus a manual screen reader harness
 
+## What's new in 2.1
+
+**Announcements are now heard while a native modal is open.** In 2.0, if you
+called `announce()` while a `<dialog>` opened with `showModal()` was on screen,
+screen reader users heard nothing. A11yKit speaks through a hidden live region in
+the page, and an open modal blocks everything behind it, including that region.
+
+To fix this, 2.1 adds support for ARIA Notify (`document.ariaNotify()`), a newer
+browser feature that sends a message to the screen reader without a live region.
+A11yKit switches to it only when the live region is blocked. The rest of the time,
+announcements work as they did in 2.0. You don't need to change any code.
+
+- **Browser support:** ARIA Notify needs Chrome or Edge 141, Firefox 150, or
+  Safari 27 on macOS 27. In older browsers, A11yKit automatically falls back to
+  the live region, so announcements work as they did in 2.0. For them to be heard
+  while a native modal is open, you need to
+  [put the live region inside the dialog](#support-for-announcements-during-a-modal).
+- **Custom modals:** if you build modals with `aria-modal="true"` instead of a
+  native `<dialog>`, turn on ARIA Notify with
+  [one setting](#configureannounceconfig).
+
+See the [changelog](CHANGELOG.md) for everything in this release.
+
 ## Tested with real screen readers
 
 Automated tests verify DOM state. They cannot tell you whether anything was
 actually *spoken* — which is where the interesting failures live. Every release
-is checked by hand against real assistive technology, using the harness in
-[`test-manual/`](test-manual/).
+is checked by hand against real assistive technology.
+
+**[Try the test harness](https://a11ykit.a11yfox.com/test-manual/)** with your own
+screen reader. There's nothing to install, and when you're done it can open a
+GitHub issue with your results filled in.
 
 | Screen reader | Browsers |
 |---|---|
@@ -34,7 +60,7 @@ is checked by hand against real assistive technology, using the harness in
 
 For 2.1, the runs covered what changed: announcements during modals, joining,
 keys and `configureAnnounce()`. VoiceOver with Safari 27, NVDA and JAWS were each
-run again for it.
+run again for it. Ordinary announcements were also run on Safari 27.
 
 Each case states what to do, what you should hear, and the specific symptom that
 counts as a failure — so a result is a judgement about speech, not about markup.
@@ -84,7 +110,7 @@ HTML page with no tooling at all.
 ```html
 <script type="module">
   import { access, announce, ariaHide, ariaUnhide, prefersReducedMotion }
-    from 'https://cdn.jsdelivr.net/npm/@a11yfox/a11ykit@2.0.0/dist/a11ykit.esm.js';
+    from 'https://cdn.jsdelivr.net/npm/@a11yfox/a11ykit@2.1.0/dist/a11ykit.esm.js';
 
   announce('Settings saved');
 </script>
@@ -97,7 +123,7 @@ version means editing each one. An import map lets you declare it once:
 <script type="importmap">
 {
   "imports": {
-    "@a11yfox/a11ykit": "https://cdn.jsdelivr.net/npm/@a11yfox/a11ykit@2.0.0/dist/a11ykit.esm.js"
+    "@a11yfox/a11ykit": "https://cdn.jsdelivr.net/npm/@a11yfox/a11ykit@2.1.0/dist/a11ykit.esm.js"
   }
 }
 </script>
@@ -118,7 +144,7 @@ For classic scripts, inline handlers, or anywhere `type="module"` is not an
 option:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@a11yfox/a11ykit@2.0.0/dist/a11ykit.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@a11yfox/a11ykit@2.1.0/dist/a11ykit.umd.min.js"></script>
 <script>
   A11yKit.announce('Settings saved');
 </script>
@@ -381,7 +407,7 @@ Manage ARIA visibility to hide/show content from assistive technology.
 
 > **Changed in 2.0:** `ariaHide()` no longer sets `aria-hidden="true"` in
 > browsers that support `inert`. If you assert on `aria-hidden` in tests, see
-> [Migrating to 2.0](#migrating-to-20).
+> [Upgrading from 1.x](#upgrading-from-1x).
 
 **Example:**
 ```typescript
@@ -517,8 +543,7 @@ tests, and hot reload. `watchReducedMotion()` makes the side effects explicit
 and reversible. Calling it before `document.body` exists is safe: the class is
 applied once the document is ready rather than being silently skipped.
 
-`prefersReducedMotion()` keeps its current behavior through 1.x, so nothing
-breaks. New code should prefer the pair: `prefersReducedMotion()` when you just
+`prefersReducedMotion()` itself hasn't changed, so existing code keeps working. New code should prefer the pair: `prefersReducedMotion()` when you just
 need the value, `watchReducedMotion()` when you want the class.
 
 **When you need neither:** CSS `@media (prefers-reduced-motion: reduce)` handles
@@ -596,7 +621,9 @@ The test suite includes:
 jsdom verifies DOM state, not what a screen reader says. Behavior that only
 assistive technology can confirm — whether the first announcement of a page
 session is spoken, whether `polite` waits its turn, whether hidden content is
-genuinely unreachable — is covered by a manual harness:
+genuinely unreachable — is covered by a manual harness. The
+[hosted version](https://a11ykit.a11yfox.com/test-manual/) is built from `master`.
+To test local changes, run your own:
 
 ```bash
 npm run test:manual   # builds, serves, and opens the harness
@@ -650,26 +677,29 @@ dist/                      # Built files
 └── types/                # TypeScript definitions
 ```
 
-## Migrating to 2.0
+<a id="migrating-to-20"></a>
 
-`ariaHide()` and `ariaUnhide()` are now built on the native
+## Upgrading from 1.x
+
+Upgrading from 2.0 to 2.1 needs no code changes. This section is for anyone still
+on 1.x.
+
+Since 2.0, `ariaHide()` and `ariaUnhide()` use the native
 [`inert`](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/inert)
-attribute. The API is unchanged — same functions, same arguments — but what
-they write to the DOM is different.
+attribute. You call them the same way, but what they write to the DOM is
+different.
 
-### What changed
-
-| | 1.x | 2.0 |
+| | 1.x | 2.0 and later |
 |---|---|---|
 | Attribute on the parent | `aria-hidden="true"` | `inert` |
 | Focusable descendants | each given `tabindex="-1"` and `data-ogti` | untouched |
 | Content added after hiding | stays in the tab order | covered automatically |
 | Shadow DOM | not traversed | covered |
 
-### What you may need to do
+If you only call these functions and never look at the attributes they write, you
+don't need to change anything. Otherwise:
 
-**If you assert on `aria-hidden` in tests**, those assertions will fail. Assert
-on `inert` instead:
+**If your tests check for `aria-hidden`**, check for `inert` instead:
 
 ```diff
 - expect(sidebar).toHaveAttribute('aria-hidden', 'true');
@@ -684,39 +714,14 @@ selector:
 + [inert] { opacity: .5; }
 ```
 
-**If your test environment is jsdom**, note that it does not implement `inert`
-— the property is absent from `HTMLElement.prototype`, so the library detects
-no support and uses the 1.x fallback. Your existing `aria-hidden` assertions
-will keep passing there, which means jsdom will not tell you whether your app
-is correct in a real browser. This library's own suite shims the property to
-test both paths; `tests/aria-hide.test.ts` shows how.
+**If your tests run in jsdom**, `ariaHide()` warns once and does nothing, because
+jsdom doesn't support `inert`. Tests that check for either attribute will fail
+unless you add the property yourself. This library's own tests do that in
+[`tests/aria-hide.test.ts`](https://github.com/patrickfox/a11ykit/blob/master/tests/aria-hide.test.ts).
 
-**If you need to support browsers without `inert`**, stay on `1.1.x` and pin
-`"^1.1.1"`. 2.0 does not carry the old implementation as a fallback: it would
-mean every consumer paying for a code path that duplicates a release line which
-already exists, and quietly serving some visitors the snapshot behaviour that
-2.0 exists to replace. On an unsupported browser `ariaHide()` warns once, so the
-situation is visible rather than silent.
-
-**Everything else is unchanged.** If you only call `ariaHide()` and
-`ariaUnhide()` and never inspect the attributes they write, no change is needed.
-
-### Why
-
-The previous implementation reimplemented, by hand, what `inert` has done
-natively in every major browser since 2023. It read the focusable elements once
-and set `tabindex="-1"` on each, which meant:
-
-- content rendered into the subtree afterwards stayed fully tabbable while
-  sitting under `aria-hidden="true"`, which async-rendered modal content hits
-  routinely
-- `querySelectorAll` does not descend into shadow roots, so web components kept
-  their focusable children in the tab order
-- the `data-ogti` backup was itself a source of bugs — see
-  [#12](https://github.com/patrickfox/a11ykit/issues/12)
-
-`inert` has none of these problems, because the browser enforces it
-continuously rather than at the moment you call the function.
+**If you need to support browsers without `inert`**, stay on 1.x and pin
+`"^1.1.1"`. Later versions have no fallback, so `ariaHide()` warns once and does
+nothing in those browsers.
 
 ## Browser Support
 

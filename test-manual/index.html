@@ -366,7 +366,7 @@ const CASES = [
     title: 'Markup in a message is read as literal text',
     issue: 14,
     do: 'Click “Announce markup”.',
-    hear: 'The angle brackets read literally — “less than strong greater than Saved”, or your screen reader’s equivalent.',
+    hear: 'The tag names read as words: “strong, Saved, strong”. Your screen reader may also say the angle brackets, as in “less than strong greater than”, depending on its punctuation setting. Either way is a pass.',
     not: 'The word “Saved” alone with the markup silently rendered, which would mean the string was parsed as HTML.',
     actions: [{ label: 'Announce markup', run: () => announce('<strong>Saved</strong>') }]
   },
