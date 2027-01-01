@@ -31,8 +31,10 @@ A11yKit switches to it only when the live region is blocked. The rest of the tim
 announcements work as they did in 2.0. You don't need to change any code.
 
 - **Browser support:** ARIA Notify needs Chrome or Edge 141, Firefox 150, or
-  Safari 27 on macOS 27. For older browsers, there is
-  [a workaround](#support-for-announcements-during-a-modal).
+  Safari 27 on macOS 27. In older browsers, A11yKit automatically falls back to
+  the live region, so announcements work as they did in 2.0. For them to be heard
+  while a native modal is open, you need to
+  [put the live region inside the dialog](#support-for-announcements-during-a-modal).
 - **Custom modals:** if you build modals with `aria-modal="true"` instead of a
   native `<dialog>`, turn on ARIA Notify with
   [one setting](#configureannounceconfig).
