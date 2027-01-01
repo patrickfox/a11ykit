@@ -5,6 +5,40 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] — Unreleased
+
+### Fixed
+
+- Announcements made while a native modal was open were silent, because the
+  modal blocks the live region in the page behind it ([#34]). `announce()` now
+  uses `document.ariaNotify()` when a native modal or `inert` blocks the live
+  region. No code changes are needed. Browsers without `ariaNotify()`, including
+  Safari on macOS 26 and earlier, still need the live region placed inside the
+  dialog. See [Support for announcements during a
+  modal](README.md#support-for-announcements-during-a-modal).
+
+### Added
+
+- Announcements sent with `ariaNotify()` are joined when they are made within
+  150ms of each other, so that none cuts another off.
+- `announce()` takes an optional third argument, `{ key }`. When announcements
+  are being joined, only the latest with a given key is heard.
+- `configureAnnounce({ transport })` chooses how announcements are delivered
+  across an app. Use `'ariaNotify'` for custom `aria-modal` dialogs, which can't
+  be detected reliably, or `'live-region'` to turn `ariaNotify()` off. See
+  [`configureAnnounce()`](README.md#configureannounceconfig) for the tradeoffs.
+- Types `AnnounceOptions` and `AnnounceConfig`.
+
+### Deprecated
+
+- The return value of `announce()`. It still returns the live region, which stays
+  empty when `ariaNotify()` is used. It will be removed in a future release.
+
+### Unchanged
+
+- When nothing blocks the live region and `configureAnnounce()` isn't called,
+  announcements work as they did in 2.0.
+
 ## [2.0.0] — 2026-09-10
 
 Verified by hand against VoiceOver, NVDA and JAWS before release. See
@@ -212,3 +246,4 @@ fire at all. JAWS is not yet tested.
 [#19]: https://github.com/patrickfox/a11ykit/issues/19
 [#20]: https://github.com/patrickfox/a11ykit/issues/20
 [#21]: https://github.com/patrickfox/a11ykit/issues/21
+[#34]: https://github.com/patrickfox/a11ykit/issues/34
