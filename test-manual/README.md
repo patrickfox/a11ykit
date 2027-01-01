@@ -59,11 +59,9 @@ version of the API it has fallen behind.
 The output mirrors the repo's layout instead of flattening the harness to the
 web root. The page loads `../dist/a11ykit.esm.js`, and `harness-sync.test.ts`
 asserts that exact path — rewriting it here would mean editing the test whose
-job is to prove the page runs against the shipped artifact. `vercel.json`
-redirects `/` to `/test-manual/` instead. It can't serve the harness at `/`,
-because the link to the burst rig would then point to a missing page. The
-redirect is temporary, so a home page can take over `/` later. Keep the harness
-at `/test-manual/`: published READMEs link to it.
+job is to prove the page runs against the shipped artifact. The harness is
+served at `/test-manual/`, and the home page in `site/` at `/`. Keep the harness
+there: published READMEs link to it.
 
 The initialization rig is **not** published. It is a research instrument rather
 than a test, it deliberately does not import the library, and the bug it

@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11yKit: accessibility utilities for JavaScript</title>
+<meta name="description" content="A small JavaScript library for announcing messages to screen readers, moving focus, hiding content and respecting motion preferences.">
+<meta property="og:title" content="A11yKit: accessibility utilities for JavaScript">
+<meta property="og:description" content="Announce messages to screen readers, even while a modal is open. Tested by hand with VoiceOver, NVDA and JAWS.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://a11ykit.a11yfox.com/">
+<link rel="canonical" href="https://a11ykit.a11yfox.com/">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="preload" href="./fonts/next.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  @font-face { font-family: "Atkinson Next"; src: url("./fonts/next.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+  @font-face { font-family: "Atkinson Mono"; src: url("./fonts/mono.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+
+  :root {
+    color-scheme: light dark;
+    --paving: #ffc933; --dome: #e0a400; --ink: #1b2340; --on-ink: #fff;
+    --page: #fff; --text: #1b2340; --soft: #4c5470; --code: #edf0f5; --rule: #c3c9d6; --link: #1f45b5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --page: #1b2340; --text: #f3f5fa; --soft: #bcc4d9; --code: #28325a; --rule: #4a5582; --link: #ffc933; }
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 1.125rem/1.55 "Atkinson Next", system-ui, sans-serif; }
+  .wrap { width: min(100% - 2.5rem, 68rem); margin-inline: auto; }
+  p { margin: 0 0 1rem; max-width: 62ch; }
+  a { color: var(--link); text-underline-offset: .18em; }
+  code, pre { font-family: "Atkinson Mono", ui-monospace, monospace; }
+  :focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+
+  .skip { position: absolute; left: 1rem; top: -5rem; z-index: 1; padding: .6rem 1rem; background: var(--ink); color: var(--on-ink); }
+  .skip:focus { top: 1rem; }
+
+  /* The yellow area is the same in both color schemes, so its colors are fixed. */
+  .platform { background: var(--paving); color: var(--ink); }
+  .platform a { color: var(--ink); }
+  .platform :focus-visible { outline-color: var(--ink); }
+
+  .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 2rem; padding-block: 1.25rem; }
+  .name { font-size: 1.35rem; font-weight: 800; }
+  .top ul { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin: 0; padding: 0; list-style: none; }
+  .top li a { display: inline-block; padding-block: .35rem; }
+
+  .hero { display: grid; gap: 2.5rem; padding-block: clamp(2rem, 6vw, 4.5rem) clamp(2.5rem, 6vw, 4.5rem); }
+  @media (min-width: 58rem) { .hero { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 4rem; align-items: end; } }
+  h1 { margin: 0 0 2rem; font-size: clamp(2.1rem, 6.2vw, 4rem); line-height: 1.42; font-weight: 700; text-wrap: balance; letter-spacing: -.015em; }
+  h1 span { padding: .04em .28em .1em; background: var(--ink); color: var(--on-ink); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .lede { font-size: 1.3rem; line-height: 1.5; max-width: 42ch; }
+
+  .install { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+  .install code { padding: .55rem .9rem; border: 2px solid var(--ink); font-size: 1rem; overflow-wrap: anywhere; }
+
+  button { font: inherit; font-weight: 650; padding: .6rem 1.15rem; border: 2px solid var(--ink); border-radius: 4px; background: var(--ink); color: var(--on-ink); cursor: pointer; }
+  button.plain { background: transparent; color: inherit; border-color: currentColor; }
+  button:hover { text-decoration: underline; text-underline-offset: .2em; }
+
+  .demo { padding-top: 1.25rem; border-top: 4px solid var(--ink); }
+  .demo h2 { margin: 0 0 .6rem; font-size: 1.5rem; }
+  .demo p:last-child { margin: 1rem 0 0; }
+  .demo .small { font-size: 1rem; }
+
+  /* Truncated domes: the strip that marks a platform edge. */
+  .edge { height: 4.5rem; background: radial-gradient(circle at 50% 50%, var(--dome) 0 .5rem, transparent .55rem) center top / 1.5rem 1.5rem; }
+
+  main > section { padding-block: clamp(2.75rem, 7vw, 5rem) 0; }
+  main h2 { margin: 0 0 1rem; font-size: clamp(1.6rem, 3.4vw, 2.2rem); line-height: 1.2; letter-spacing: -.01em; }
+  pre { margin: 0; padding: 1rem 1.15rem; background: var(--code); font-size: 1rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  @media (max-width: 30rem) { pre { padding: .9rem; font-size: .875rem; } }
+
+  .split { display: grid; gap: 1.5rem; }
+  @media (min-width: 52rem) { .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 3.5rem; align-items: start; } }
+
+  .job { padding-block: 1.75rem; border-top: 1px solid var(--rule); }
+  .job h3 { margin: 0 0 .4rem; font-size: 1.3rem; }
+  .job p { margin: 0; }
+
+  .scroll { overflow-x: auto; }
+  table { width: 100%; max-width: 48rem; border-collapse: collapse; margin: 1.5rem 0; }
+  caption { text-align: left; color: var(--soft); padding-bottom: .75rem; }
+  th, td { text-align: left; padding: .7rem 1.5rem .7rem 0; border-bottom: 1px solid var(--rule); font-weight: 400; }
+  thead th { font-weight: 700; }
+  tbody th { font-weight: 700; }
+
+  footer { margin-top: clamp(3rem, 8vw, 6rem); padding-block: 2rem 3rem; border-top: 1px solid var(--rule); color: var(--soft); }
+  footer ul { display: flex; flex-wrap: wrap; gap: .35rem 1.5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+
+  dialog { width: min(100% - 2rem, 34rem); padding: 1.75rem; border: 4px solid var(--ink); background: #fff; color: var(--ink); color-scheme: light; }
+  dialog::backdrop { background: rgb(27 35 64 / .7); }
+  dialog :focus-visible { outline-color: var(--ink); }
+  dialog h2 { margin: 0 0 .75rem; font-size: 1.5rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1.25rem; }
+  .result { min-height: 6.2em; margin: 0 0 1rem; padding: .8rem 1rem; background: #edf0f5; }
+
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (forced-colors: active) { dialog, button, pre { border: 2px solid; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+
+<div class="platform">
+  <header class="wrap top">
+    <span class="name">A11yKit</span>
+    <nav aria-label="Site">
+      <ul>
+        <li><a href="./test-manual/">Test harness</a></li>
+        <li><a href="https://github.com/patrickfox/a11ykit#api-reference">Documentation</a></li>
+        <li><a href="https://github.com/patrickfox/a11ykit">GitHub</a></li>
+        <li><a href="https://www.npmjs.com/package/@a11yfox/a11ykit">npm</a></li>
+      </ul>
+    </nav>
+  </header>
+</div>
+
+<main id="main" tabindex="-1">
+  <div class="platform">
+    <div class="wrap hero">
+      <div>
+        <h1><span>When your page changes, make sure everyone hears about it.</span></h1>
+        <p class="lede">A11yKit is a small JavaScript library that announces messages to screen readers, moves focus, hides content and respects motion preferences. It has no dependencies.</p>
+        <div class="install">
+          <code id="install">npm install @a11yfox/a11ykit</code>
+          <button type="button" class="plain" id="copy">Copy install command</button>
+        </div>
+      </div>
+      <section class="demo" aria-labelledby="demo-title">
+        <h2 id="demo-title">Hear the difference</h2>
+        <p>An open modal silences ordinary live regions. Turn on your screen reader, open this one, and compare.</p>
+        <button type="button" id="open">Open the demo dialog</button>
+        <p class="small" id="support" hidden>Your browser doesn't have ARIA Notify, which A11yKit needs here, so both buttons will be silent. Try Chrome or Edge 141, Firefox 150, or Safari 27 on macOS 27, or anything newer.</p>
+      </section>
+    </div>
+    <div class="edge" aria-hidden="true"></div>
+  </div>
+
+  <section class="wrap split" aria-labelledby="modal-title">
+    <div>
+      <h2 id="modal-title">New in 2.1: announcements during a modal</h2>
+      <p>When a native modal is open, the browser blocks the page behind it. That includes the live region most announcements depend on, so “Address saved” is never spoken.</p>
+      <p>A11yKit notices and sends the message with ARIA Notify, a newer browser feature that doesn't need a live region. You call the same function either way.</p>
+      <p>Older browsers fall back to the live region. To be heard during a modal there, <a href="https://github.com/patrickfox/a11ykit#support-for-announcements-during-a-modal">put the region inside the dialog</a>.</p>
+    </div>
+    <pre><code>import { announce } from '@a11yfox/a11ykit';
+
+dialog.showModal();
+
+saveButton.addEventListener('click', async () =&gt; {
+  await saveAddress();
+  announce('Address saved');
+});</code></pre>
+  </section>
+
+  <section class="wrap" aria-labelledby="jobs-title">
+    <h2 id="jobs-title">What it does</h2>
+    <div class="job split">
+      <div><h3>Announce a message</h3><p>Tell screen reader users what changed without moving their focus.</p></div>
+      <pre><code>announce('3 results loaded');</code></pre>
+    </div>
+    <div class="job split">
+      <div><h3>Move focus</h3><p>Put focus on any element, such as a heading after an item is deleted. You don't need to add <code>tabindex</code> to your HTML.</p></div>
+      <pre><code>access(document.querySelector('h2'));</code></pre>
+    </div>
+    <div class="job split">
+      <div><h3>Hide content</h3><p>Take part of the page away from screen readers and the keyboard, then bring it back.</p></div>
+      <pre><code>ariaHide(sidebar);
+ariaUnhide(sidebar);</code></pre>
+    </div>
+    <div class="job split">
+      <div><h3>Respect motion preferences</h3><p>Check whether someone prefers reduced motion, or keep a class on the page that follows their setting.</p></div>
+      <pre><code>const stop = watchReducedMotion({
+  className: 'reduce-motion'
+});</code></pre>
+    </div>
+  </section>
+
+  <section class="wrap" aria-labelledby="tested-title">
+    <h2 id="tested-title">Tested by listening</h2>
+    <p>Automated tests can check the page's code, but they can't tell you whether anything was spoken. So each release is also tested by hand with real screen readers.</p>
+    <div class="scroll" tabindex="0" role="region" aria-labelledby="tested-caption">
+      <table>
+        <caption id="tested-caption">Where ARIA Notify was heard in a native modal</caption>
+        <thead><tr><th scope="col">Screen reader</th><th scope="col">Browser</th><th scope="col">System</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">VoiceOver</th><td>Safari 27</td><td>macOS 27</td></tr>
+          <tr><th scope="row">VoiceOver</th><td>Brave</td><td>macOS 26</td></tr>
+          <tr><th scope="row">NVDA 2026</th><td>Chrome 159</td><td>Windows 11</td></tr>
+          <tr><th scope="row">JAWS 2026</th><td>Chrome 159</td><td>Windows 11</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Firefox, Edge and mobile screen readers haven't been tested yet. If you use one of them, <a href="./test-manual/">run the test harness</a>. It tells you what you should hear at each step, and can open a GitHub issue with your results filled in.</p>
+  </section>
+
+  <section class="wrap" aria-labelledby="care-title">
+    <h2 id="care-title">Use it with care</h2>
+    <p>A11yKit won't make a page accessible by itself. Start with semantic HTML, announce only what people need to hear, and always test with a screen reader.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/patrickfox/a11ykit/blob/master/CHANGELOG.md">Changelog</a></li>
+      <li><a href="https://github.com/patrickfox/a11ykit/issues">Report a problem</a></li>
+      <li><a href="https://github.com/patrickfox/a11ykit/blob/master/LICENSE">MIT license</a></li>
+    </ul>
+    <p>Made by <a href="https://github.com/patrickfox">Patrick Fox</a>. This page runs A11yKit {{VERSION}}.</p>
+  </div>
+</footer>
+
+<!-- A plain live region for the demo to compare with. Nothing else uses it. -->
+<div id="plain-region" class="visually-hidden" aria-live="polite"></div>
+
+<dialog id="dialog" aria-labelledby="dialog-title">
+  <h2 id="dialog-title">Announcement demo</h2>
+  <p>Press each button and listen. Both try to say “Address saved”.</p>
+  <div class="actions">
+    <button type="button" id="with-kit">Use A11yKit</button>
+    <button type="button" class="plain" id="with-region">Use a live region</button>
+  </div>
+  <!-- Not a live region: it would speak over the demo. -->
+  <p class="result" id="result">What happened will be shown here.</p>
+  <button type="button" class="plain" id="close">Close</button>
+</dialog>
+
+<script type="module">
+  import { announce } from './dist/a11ykit.esm.js';
+
+  const $ = (id) => document.getElementById(id);
+  const MESSAGE = 'Address saved';
+  const hasNotify = typeof document.ariaNotify === 'function';
+  const region = $('plain-region');
+
+  $('support').hidden = hasNotify;
+
+  $('open').addEventListener('click', () => {
+    $('result').textContent = 'What happened will be shown here.';
+    $('dialog').showModal();
+  });
+  $('close').addEventListener('click', () => $('dialog').close());
+
+  $('with-kit').addEventListener('click', () => {
+    announce(MESSAGE);
+    $('result').textContent = hasNotify
+      ? `A11yKit sent “${MESSAGE}” with ARIA Notify. You should hear it.`
+      : `Your browser doesn't have ARIA Notify, so A11yKit used its live region. This dialog blocks it, so you shouldn't hear anything.`;
+  });
+
+  let clear;
+  const emptyRegion = () => { clearTimeout(clear); region.textContent = ''; };
+  $('with-region').addEventListener('click', () => {
+    emptyRegion();
+    region.textContent = MESSAGE;
+    clear = setTimeout(emptyRegion, 1000);
+    $('result').textContent = `The live region behind this dialog now says “${MESSAGE}”. The dialog blocks it, so you shouldn't hear anything.`;
+  });
+  // Empty it before the page is reachable again, so it can't be heard late.
+  $('dialog').addEventListener('close', emptyRegion);
+
+  $('copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText($('install').textContent);
+      $('copy').textContent = 'Copied';
+      announce('Install command copied');
+      setTimeout(() => { $('copy').textContent = 'Copy install command'; }, 2000);
+    } catch {
+      getSelection().selectAllChildren($('install'));
+      announce('Could not copy. The command is selected, so you can copy it yourself.');
+    }
+  });
+</script>
+</body>
+</html>
