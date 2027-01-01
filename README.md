@@ -61,7 +61,7 @@ A11yKit switches to it only when the live region is blocked. The rest of the tim
 announcements work as they did in 2.0. You don't need to change any code.
 
 - **Browser support:** ARIA Notify needs Chrome or Edge 141, Firefox 150, or
-  Safari 27 on macOS 27. In older browsers, A11yKit automatically falls back to
+  Safari 27 on macOS 27 or iOS 27. In older browsers, A11yKit automatically falls back to
   the live region, so announcements work as they did in 2.0. For them to be heard
   while a native modal is open, you need to
   [put the live region inside the dialog](#support-for-announcements-during-a-modal).
@@ -330,7 +330,7 @@ without joining.
 #### Support for announcements during a modal
 
 `ariaNotify()` is available in Chrome and Edge 141, Firefox 150, and Safari 27 on
-macOS 27. Safari 27 on macOS 26 doesn't have it.
+macOS 27 and iOS 27. Safari 27 on macOS 26 doesn't have it.
 
 With a native modal open, the live region was silent and `document.ariaNotify()`
 was heard on each of these:
@@ -341,8 +341,9 @@ was heard on each of these:
 | VoiceOver | Brave | macOS 26.7.3 |
 | NVDA 2026.3.3 | Chrome 159 | Windows 11 |
 | JAWS 2026 | Chrome 159 | Windows 11 |
+| VoiceOver | Chrome | iOS 27.2.1 |
 
-Firefox, Edge, and mobile screen readers haven't been tested.
+Firefox, Edge, and Android screen readers haven't been tested.
 
 **In browsers without `ariaNotify()`**, announcements made while a native modal is
 open are still silent by default. To fix that, put the live region inside the
