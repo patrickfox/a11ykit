@@ -9,6 +9,10 @@
 
 A11yKit is a lightweight, JS accessibility (a11y) library that provides essential UI utilities for managing focus, announcing screen reader (SR) messages, hiding content from SR's, and managing motion/animation preferences. Built with modern web development in mind, it offers a clean API with full type safety and comprehensive browser support.
 
+**[Visit the A11yKit website](https://a11ykit.a11yfox.com)**
+
+**Something not working as expected?** [Try the screen reader test harness](https://a11ykit.a11yfox.com/test-manual/). It can open a GitHub issue with your results filled in.
+
 ## Features
 
 - 🎯 **Focus Management** - Dynamically place focus on any element without hardcoded tabindex
