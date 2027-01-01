@@ -51,7 +51,7 @@
   "bugs": {
     "url": "https://github.com/patrickfox/a11ykit/issues"
   },
-  "homepage": "https://github.com/patrickfox/a11ykit#readme",
+  "homepage": "https://a11ykit.a11yfox.com",
   "devDependencies": {
     "@rollup/plugin-commonjs": "^28.0.6",
     "@rollup/plugin-node-resolve": "^16.0.1",

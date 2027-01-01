@@ -45,8 +45,11 @@ See the [changelog](CHANGELOG.md) for everything in this release.
 
 Automated tests verify DOM state. They cannot tell you whether anything was
 actually *spoken* — which is where the interesting failures live. Every release
-is checked by hand against real assistive technology, using the harness in
-[`test-manual/`](test-manual/).
+is checked by hand against real assistive technology.
+
+**[Try the test harness](https://a11ykit.a11yfox.com/test-manual/)** with your own
+screen reader. There's nothing to install, and when you're done it can open a
+GitHub issue with your results filled in.
 
 | Screen reader | Browsers |
 |---|---|
@@ -618,7 +621,9 @@ The test suite includes:
 jsdom verifies DOM state, not what a screen reader says. Behavior that only
 assistive technology can confirm — whether the first announcement of a page
 session is spoken, whether `polite` waits its turn, whether hidden content is
-genuinely unreachable — is covered by a manual harness:
+genuinely unreachable — is covered by a manual harness. The
+[hosted version](https://a11ykit.a11yfox.com/test-manual/) is built from `master`.
+To test local changes, run your own:
 
 ```bash
 npm run test:manual   # builds, serves, and opens the harness
