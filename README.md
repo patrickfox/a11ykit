@@ -27,9 +27,14 @@ is checked by hand against real assistive technology, using the harness in
 
 | Screen reader | Browsers |
 |---|---|
+| VoiceOver (macOS 27) | Safari 27 |
 | VoiceOver (macOS 26) | Safari 26, Chrome, Brave |
-| NVDA 2026.2 (Windows 11) | Chrome |
-| JAWS (Windows 11) | Chrome |
+| NVDA 2026 (Windows 11) | Chrome |
+| JAWS 2026 (Windows 11) | Chrome |
+
+For 2.1, the runs covered what changed: announcements during modals, joining,
+keys and `configureAnnounce()`. VoiceOver with Safari 27, NVDA and JAWS were each
+run again for it.
 
 Each case states what to do, what you should hear, and the specific symptom that
 counts as a failure — so a result is a judgement about speech, not about markup.
