@@ -50,7 +50,7 @@ Verified by hand against VoiceOver, NVDA and JAWS before release. See
 `inert`. It sets the `inert` attribute instead, which removes the subtree from
 the accessibility tree and the tab order in one step. The API is unchanged —
 same functions, same arguments — but assertions and CSS selectors targeting
-`aria-hidden` need updating. See [Migrating to 2.0](README.md#migrating-to-20).
+`aria-hidden` need updating. See [Upgrading from 1.x](README.md#upgrading-from-1x).
 
 **`ariaHide()` now requires `inert`** (Chrome 102, Firefox 112, Safari 15.5 and
 later). On an older browser it warns once and does nothing. 2.0 does not carry
@@ -70,6 +70,28 @@ browsers, stay on [1.1.1](#111--2026-09-10), which remains supported.
   it on a later task, cycling `aria-live`, and replacing the child node were
   all silent; a zero-width space was silent too, being stripped from the
   accessible name.
+
+### Changed
+
+- `ariaHide()` and `ariaUnhide()` are built on native `inert` ([#16]). This
+  fixes two limitations that could not be solved in the previous approach:
+  - Content rendered into the subtree **after** `ariaHide()` was called stayed
+    fully tabbable while sitting under `aria-hidden="true"`. Async-rendered
+    modal content hit this routinely. The browser now enforces `inert`
+    continuously.
+  - `querySelectorAll` does not descend into shadow roots, so web components
+    kept their focusable children in the tab order. Shadow DOM is now covered.
+- `ariaHide()` writes no `tabindex` or `data-ogti` on descendants. There is no
+  bookkeeping to corrupt.
+- An element that is already `inert` is left alone, and `ariaUnhide()` clears
+  `inert` only when `ariaHide()` set it.
+
+### Note for jsdom users
+
+jsdom does not implement `inert`, so `ariaHide()` warns once and does nothing
+there. Tests that check for `aria-hidden` or `inert` will fail unless you add the
+property yourself. This library's own tests do that in `tests/aria-hide.test.ts`.
+
 ## [1.1.1] — 2026-09-10
 
 The final 1.x release. Backports the repeated-announcement fix from 2.0 so it is
@@ -90,34 +112,12 @@ available without the breaking `inert` change. Nothing else differs from 1.1.0.
   `announce()` returns the live region, so its `textContent` may carry that
   trailing character. Compare with `.trim()` if you assert on it.
 
-### Changed
-
-- `ariaHide()` and `ariaUnhide()` are built on native `inert` ([#16]). This
-  fixes two limitations that could not be solved in the previous approach:
-  - Content rendered into the subtree **after** `ariaHide()` was called stayed
-    fully tabbable while sitting under `aria-hidden="true"`. Async-rendered
-    modal content hit this routinely. The browser now enforces `inert`
-    continuously.
-  - `querySelectorAll` does not descend into shadow roots, so web components
-    kept their focusable children in the tab order. Shadow DOM is now covered.
-- `ariaHide()` writes no `tabindex` or `data-ogti` on descendants. There is no
-  bookkeeping to corrupt.
-- An element that is already `inert` is left alone, and `ariaUnhide()` clears
-  `inert` only when `ariaHide()` set it.
-
-### Note for jsdom users
-
-jsdom does not implement `inert` — the property is absent from
-`HTMLElement.prototype` — so the library detects no support and takes the 1.x
-fallback path there. Existing `aria-hidden` assertions will keep passing in
-jsdom, which means jsdom cannot tell you whether your app is correct in a real
-browser. This library's own suite shims the property to test both paths.
 ### Upgrading
 
 Staying on 1.x is fine — pin `"^1.1.1"`. 2.0 changes `ariaHide()` to use native
 `inert`, which fixes limitations that cannot be addressed in the 1.x approach
 (content added after hiding, and shadow DOM), but changes what it writes to the
-DOM. See [Migrating to 2.0](README.md#migrating-to-20) if you want those fixes.
+DOM. See [Upgrading from 1.x](README.md#upgrading-from-1x) if you want those fixes.
 
 ## [1.1.0] — 2026-09-05
 
