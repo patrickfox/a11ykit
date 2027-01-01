@@ -3,8 +3,9 @@
   "framework": null,
   "buildCommand": "npm run build:site",
   "outputDirectory": "public",
-  "rewrites": [
-    { "source": "/", "destination": "/test-manual/index.html" }
+  "trailingSlash": true,
+  "redirects": [
+    { "source": "/", "destination": "/test-manual/", "permanent": false }
   ],
   "headers": [
     {

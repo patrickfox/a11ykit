@@ -7,11 +7,11 @@
  * tests/harness-sync.test.ts asserts that exact import path — rewriting the
  * paths here would mean editing a test whose whole job is to prove the page
  * tests the shipped artifact. So the output mirrors the repo's shape and
- * vercel.json rewrites `/` onto the harness instead.
+ * vercel.json redirects `/` to `/test-manual/` instead.
  *
- * That works because `..` clamps at the root during URL resolution: served at
- * `/`, the page's `../dist/a11ykit.esm.js` resolves to `/dist/a11ykit.esm.js`
- * and `../package.json` to `/package.json`. Both are emitted below.
+ * It redirects rather than rewrites because the harness links to
+ * `./announce-burst.html`, which would resolve to a missing page if the harness
+ * were served at `/`. The trailing slash matters for the same reason.
  *
  * Usage: node scripts/build-site.mjs
  */
@@ -139,7 +139,7 @@ if (INCLUDE_RESEARCH_RIG) {
 console.log(`
   Harness site assembled into public/
 
-    public/test-manual/index.html   served at / and /test-manual/
+    public/test-manual/index.html   served at /test-manual/
     public/dist/a11ykit.esm.js      a11ykit ${pkg.version}
     public/package.json             version field only
     public/test-manual/announce-burst.html

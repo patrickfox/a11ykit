@@ -40,7 +40,8 @@ changing the library, run `npm run build:only` and reload the page yourself.
 
 ## Publishing it
 
-The harness also builds as a standalone static site, so someone who has not
+The harness is published at <https://a11ykit.a11yfox.com/test-manual/>, which
+deploys from `master`. It builds as a standalone static site, so someone who has not
 cloned the repo can run it. That is the point of publishing it: when a new
 screen reader version breaks something, a reporter can be pointed at a URL
 rather than at a clone and a build step.
@@ -59,9 +60,10 @@ The output mirrors the repo's layout instead of flattening the harness to the
 web root. The page loads `../dist/a11ykit.esm.js`, and `harness-sync.test.ts`
 asserts that exact path — rewriting it here would mean editing the test whose
 job is to prove the page runs against the shipped artifact. `vercel.json`
-rewrites `/` onto `/test-manual/index.html` instead. A URL's `..` clamps at the
-root, so the relative paths resolve to `/dist/` and `/package.json` whether the
-page is served at `/` or at `/test-manual/`.
+redirects `/` to `/test-manual/` instead. It can't serve the harness at `/`,
+because the link to the burst rig would then point to a missing page. The
+redirect is temporary, so a home page can take over `/` later. Keep the harness
+at `/test-manual/`: published READMEs link to it.
 
 The initialization rig is **not** published. It is a research instrument rather
 than a test, it deliberately does not import the library, and the bug it
