@@ -34,7 +34,7 @@ is checked by hand against real assistive technology, using the harness in
 
 For 2.1, the runs covered what changed: announcements during modals, joining,
 keys and `configureAnnounce()`. VoiceOver with Safari 27, NVDA and JAWS were each
-run again for it.
+run again for it. Ordinary announcements were also run on Safari 27.
 
 Each case states what to do, what you should hear, and the specific symptom that
 counts as a failure — so a result is a judgement about speech, not about markup.
@@ -84,7 +84,7 @@ HTML page with no tooling at all.
 ```html
 <script type="module">
   import { access, announce, ariaHide, ariaUnhide, prefersReducedMotion }
-    from 'https://cdn.jsdelivr.net/npm/@a11yfox/a11ykit@2.0.0/dist/a11ykit.esm.js';
+    from 'https://cdn.jsdelivr.net/npm/@a11yfox/a11ykit@2.1.0/dist/a11ykit.esm.js';
 
   announce('Settings saved');
 </script>
@@ -97,7 +97,7 @@ version means editing each one. An import map lets you declare it once:
 <script type="importmap">
 {
   "imports": {
-    "@a11yfox/a11ykit": "https://cdn.jsdelivr.net/npm/@a11yfox/a11ykit@2.0.0/dist/a11ykit.esm.js"
+    "@a11yfox/a11ykit": "https://cdn.jsdelivr.net/npm/@a11yfox/a11ykit@2.1.0/dist/a11ykit.esm.js"
   }
 }
 </script>
@@ -118,7 +118,7 @@ For classic scripts, inline handlers, or anywhere `type="module"` is not an
 option:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@a11yfox/a11ykit@2.0.0/dist/a11ykit.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@a11yfox/a11ykit@2.1.0/dist/a11ykit.umd.min.js"></script>
 <script>
   A11yKit.announce('Settings saved');
 </script>

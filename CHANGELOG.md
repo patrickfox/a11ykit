@@ -5,7 +5,7 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.1.0] — Unreleased
+## [2.1.0] — 2027-01-01
 
 ### Fixed
 
@@ -229,6 +229,7 @@ fire at all. JAWS is not yet tested.
 - Split into modules and added a rollup build.
 - Added automated testing.
 
+[2.1.0]: https://github.com/patrickfox/a11ykit/releases/tag/v2.1.0
 [2.0.0]: https://github.com/patrickfox/a11ykit/releases/tag/v2.0.0
 [1.1.1]: https://github.com/patrickfox/a11ykit/releases/tag/v1.1.1
 [1.1.0]: https://github.com/patrickfox/a11ykit/releases/tag/v1.1.0

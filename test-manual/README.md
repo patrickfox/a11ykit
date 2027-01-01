@@ -268,6 +268,15 @@ thing jsdom cannot establish.
 fixed: a synchronous clear-and-rewrite of the same string is not a mutation, so
 nothing was announced. Notably JAWS passed that case while VoiceOver failed it.
 
+## 2.1 verification run
+
+VoiceOver with Safari 27.3.1 on macOS 27.3.1 passes group 1, ordinary
+announcements. In *Markup in a message is read as literal text* it said the tag
+names without the angle brackets, which is a pass: the tags arrived as text.
+Groups 6 and 7 are under *announce() inside a modal dialog* and
+*configureAnnounce()* below. Groups 2 to 5 were not run, because the code they
+cover has not changed since 2.0.0.
+
 ## The announcement burst rig
 
 <http://localhost:8080/test-manual/announce-burst.html>
