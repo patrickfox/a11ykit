@@ -18,6 +18,27 @@ A11yKit is a lightweight, JS accessibility (a11y) library that provides essentia
 - ⚡ **Lightweight** - Minimal footprint, no dependencies
 - ✅ **Well Tested** - Comprehensive Jest test suite, plus a manual screen reader harness
 
+## What's new in 2.1
+
+**Announcements are now heard while a native modal is open.** In 2.0, if you
+called `announce()` while a `<dialog>` opened with `showModal()` was on screen,
+screen reader users heard nothing. A11yKit speaks through a hidden live region in
+the page, and an open modal blocks everything behind it, including that region.
+
+To fix this, 2.1 adds support for ARIA Notify (`document.ariaNotify()`), a newer
+browser feature that sends a message to the screen reader without a live region.
+A11yKit switches to it only when the live region is blocked. The rest of the time,
+announcements work as they did in 2.0. You don't need to change any code.
+
+- **Browser support:** ARIA Notify needs Chrome or Edge 141, Firefox 150, or
+  Safari 27 on macOS 27. For older browsers, there is
+  [a workaround](#support-for-announcements-during-a-modal).
+- **Custom modals:** if you build modals with `aria-modal="true"` instead of a
+  native `<dialog>`, turn on ARIA Notify with
+  [one setting](#configureannounceconfig).
+
+See the [changelog](CHANGELOG.md) for everything in this release.
+
 ## Tested with real screen readers
 
 Automated tests verify DOM state. They cannot tell you whether anything was
