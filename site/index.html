@@ -91,6 +91,13 @@
   @media (min-width: 48rem) { .jobs { grid-template-columns: 1fr 1fr; } }
   .job h3 { margin: 0 0 .3rem; font-size: 1.35rem; }
 
+  .intro { font-size: 1.25rem; }
+  .reasons { display: grid; gap: 2rem 2.5rem; margin-top: 2rem; }
+  @media (min-width: 54rem) { .reasons { grid-template-columns: repeat(3, 1fr); } }
+  .reasons > div { padding-left: 1.3rem; border-left: 3px solid var(--accent); }
+  .reasons h3 { margin: 0 0 .5rem; font-size: 1.35rem; line-height: 1.3; }
+  .reasons p:last-child { margin-bottom: 0; }
+
   .scroll { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; }
   caption { padding-bottom: .5rem; text-align: left; color: var(--muted); }
@@ -132,7 +139,7 @@
   <div class="hero">
     <div class="wrap">
       <h1>When your page changes, make sure everyone hears about it.</h1>
-      <p class="lede">A11yKit is a small JavaScript library that announces messages to screen readers, moves focus, hides content and respects motion preferences. It has no dependencies.</p>
+      <p class="lede">A11yKit is a small JavaScript library that gives your whole team one reliable way to announce messages to screen readers and move focus. It has no dependencies.</p>
       <div class="install">
         <code id="install">npm install @a11yfox/a11ykit</code>
           <button type="button" class="plain" id="copy">Copy install command</button>
@@ -163,21 +170,26 @@
     </div>
   </section>
 
-  <section class="wrap section split" aria-labelledby="modal-title">
-    <div>
-      <h2 id="modal-title">New in 2.1: announcements during a modal</h2>
-      <p>When a native modal is open, the browser blocks the page behind it. That includes the live region most announcements depend on, so “Address saved” is never spoken.</p>
-      <p>A11yKit notices and sends the message with ARIA Notify, a newer browser feature that doesn't need a live region. You call the same function either way.</p>
-      <p>Older browsers fall back to the live region. To be heard during a modal there, <a href="https://github.com/patrickfox/a11ykit#support-for-announcements-during-a-modal">put the region inside the dialog</a>.</p>
+  <section class="wrap section" aria-labelledby="why-title">
+    <h2 id="why-title">Why use A11yKit?</h2>
+    <p class="intro">Accessibility fixes tend to pile up. One developer adds a live region, another adds a <code>tabindex</code>, and before long the code is hard to maintain and the fixes get in each other's way. A11yKit gives your whole team one way to do each job.</p>
+    <div class="reasons">
+      <div>
+        <h3>One place for announcements</h3>
+        <p>When every component has its own live region, messages can cut each other off or go missing. With <code>announce()</code>, every message goes through one function.</p>
+        <p>It manages the live region, switches to ARIA Notify when a modal blocks it, and can <a href="https://github.com/patrickfox/a11ykit#joining">combine messages</a> that arrive close together.</p>
+      </div>
+      <div>
+        <h3>Focus without hardcoded tabindex</h3>
+        <p>Sometimes focus needs to move to something that can't normally receive it, such as a heading after an item is deleted.</p>
+        <p><code>access()</code> makes the element focusable, moves focus there, and cleans up when focus leaves. Nothing extra stays in your HTML.</p>
+      </div>
+      <div>
+        <h3>A habit your team can share</h3>
+        <p>Two functions are easier to learn, review and search for than a different fix in every component.</p>
+        <p>When browsers or screen readers change, you can update one library instead of hunting through your code.</p>
+      </div>
     </div>
-    <pre><code>import { announce } from '@a11yfox/a11ykit';
-
-dialog.showModal();
-
-saveButton.addEventListener('click', async () =&gt; {
-  await saveAddress();
-  announce('Address saved');
-});</code></pre>
   </section>
 
   <section class="wrap section" aria-labelledby="jobs-title">
@@ -190,7 +202,7 @@ saveButton.addEventListener('click', async () =&gt; {
       </div>
       <div class="job">
         <h3>Move focus</h3>
-        <p>Put focus on any element, such as a heading after an item is deleted. You don't need to add <code>tabindex</code> to your HTML.</p>
+        <p>Put focus on any element, whether or not it can normally receive it.</p>
         <pre><code>access(document.querySelector('h2'));</code></pre>
       </div>
       <div class="job">
@@ -207,6 +219,23 @@ ariaUnhide(sidebar);</code></pre>
 });</code></pre>
       </div>
     </div>
+  </section>
+
+  <section class="wrap section split" aria-labelledby="modal-title">
+    <div>
+      <h2 id="modal-title">New in 2.1: announcements during a modal</h2>
+      <p>When a native modal is open, the browser blocks the page behind it. That includes the live region most announcements depend on, so “Address saved” is never spoken.</p>
+      <p>A11yKit notices and sends the message with ARIA Notify, a newer browser feature that doesn't need a live region. You call the same function either way.</p>
+      <p>Older browsers fall back to the live region. To be heard during a modal there, <a href="https://github.com/patrickfox/a11ykit#support-for-announcements-during-a-modal">put the region inside the dialog</a>.</p>
+    </div>
+    <pre><code>import { announce } from '@a11yfox/a11ykit';
+
+dialog.showModal();
+
+saveButton.addEventListener('click', async () =&gt; {
+  await saveAddress();
+  announce('Address saved');
+});</code></pre>
   </section>
 
   <section class="wrap section split" aria-labelledby="tested-title">
