@@ -672,7 +672,8 @@ test-manual/               # Manual screen reader harness
 ├── index.html             # Test cases, run against dist/
 └── README.md              # How to run it, and what to record
 
-vercel.json                # Static host config for the public harness site
+site/                      # Home page for a11ykit.a11yfox.com
+vercel.json                # Static host config for the public site
 
 dist/                      # Built files
 ├── a11ykit.esm.js        # ES Module (modern)

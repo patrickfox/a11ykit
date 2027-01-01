@@ -1,21 +1,21 @@
 #!/usr/bin/env node
 /**
- * Assembles the public harness site into public/ for Vercel.
+ * Assembles the public site into public/ for Vercel: the home page from site/ at
+ * `/`, and the test harness at `/test-manual/`.
  *
  * The harness is NOT flattened to the web root. It loads
  * `../dist/a11ykit.esm.js` and fetches `../package.json`, and
  * tests/harness-sync.test.ts asserts that exact import path — rewriting the
  * paths here would mean editing a test whose whole job is to prove the page
  * tests the shipped artifact. So the output mirrors the repo's shape and
- * vercel.json redirects `/` to `/test-manual/` instead.
+ * the harness stays at `/test-manual/`. Published READMEs link to it there.
  *
- * It redirects rather than rewrites because the harness links to
- * `./announce-burst.html`, which would resolve to a missing page if the harness
- * were served at `/`. The trailing slash matters for the same reason.
+ * vercel.json adds the trailing slash, because without it the harness's link to
+ * `./announce-burst.html` would resolve to a missing page.
  *
  * Usage: node scripts/build-site.mjs
  */
-import { mkdir, copyFile, readFile, writeFile, rm } from 'node:fs/promises';
+import { cp, mkdir, copyFile, readFile, writeFile, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,13 +44,13 @@ const BUNDLE_FILES = ['dist/a11ykit.esm.js', 'dist/a11ykit.esm.js.map'];
  * a page telling the public to run `npm run build:only`. Failing loudly is the
  * only way this stays correct without a test watching a test page.
  */
-const replaceOnce = (src, find, replacement, label) => {
+const replaceOnce = (src, find, replacement, label, file = 'test-manual/index.html') => {
   const count = src.split(find).length - 1;
   if (count !== 1) {
     console.error(`
   build-site: the "${label}" transform matched ${count} times, expected 1.
 
-  test-manual/index.html changed in a way this script did not expect. Update
+  ${file} changed in a way this script did not expect. Update
   the anchor text in scripts/build-site.mjs to match, then rebuild.
 `);
     process.exit(1);
@@ -85,6 +85,13 @@ const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'));
 await writeFile(
   join(OUT, 'package.json'),
   `${JSON.stringify({ name: pkg.name, version: pkg.version }, null, 2)}\n`
+);
+
+await cp(join(ROOT, 'site'), OUT, { recursive: true });
+const home = await readFile(join(ROOT, 'site/index.html'), 'utf8');
+await writeFile(
+  join(OUT, 'index.html'),
+  replaceOnce(home, '{{VERSION}}', pkg.version, 'home page version', 'site/index.html')
 );
 
 let harness = await readFile(join(ROOT, 'test-manual/index.html'), 'utf8');
@@ -137,8 +144,9 @@ if (INCLUDE_RESEARCH_RIG) {
 }
 
 console.log(`
-  Harness site assembled into public/
+  Site assembled into public/
 
+    public/index.html               home page, served at /
     public/test-manual/index.html   served at /test-manual/
     public/dist/a11ykit.esm.js      a11ykit ${pkg.version}
     public/package.json             version field only
