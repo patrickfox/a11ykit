@@ -22,6 +22,32 @@ A11yKit is a lightweight, JS accessibility (a11y) library that provides essentia
 - ⚡ **Lightweight** - Minimal footprint, no dependencies
 - ✅ **Well Tested** - Comprehensive Jest test suite, plus a manual screen reader harness
 
+## Why use A11yKit?
+
+Accessibility fixes tend to pile up. One developer adds a live region, another
+adds a `tabindex`, and before long the code is hard to maintain and the fixes get
+in each other's way. A11yKit gives your whole team one way to do each job.
+
+**One place for announcements.** When every component has its own live region,
+messages can cut each other off or go missing, and it's hard to tell which region
+is at fault. With `announce()`, every message goes through one function. It
+manages the live region for you, and switches to ARIA Notify when a modal blocks
+it. It can also [combine messages](#joining) that arrive close together, so that
+none cuts another off. It does this during a modal by default, or everywhere with
+[one setting](#configureannounceconfig).
+
+**Focus without hardcoded `tabindex`.** Sometimes focus needs to move to something
+that can't normally receive it, such as a heading after an item is deleted.
+`access()` makes the element focusable, moves focus there, and cleans up when
+focus leaves. Nothing extra stays in your HTML.
+
+**A habit your team can share.** Two functions are easier to learn, review and
+search for than a different fix in every component. When browsers or screen
+readers change, you can update one library instead of hunting through your code.
+
+There are also helpers for hiding content from screen readers and respecting
+motion preferences.
+
 ## What's new in 2.1
 
 **Announcements are now heard while a native modal is open.** In 2.0, if you
@@ -74,15 +100,15 @@ readers and browser engines, in ways the DOM does not reveal. Testing one
 pairing is not enough to know a fix works, which is why the harness exists and
 why the timing values in the source were measured rather than chosen.
 
-## Why does A11yKit exist?
+## Why I made A11yKit
 
 When auditing web sites for accessibility compliance, I often find well-meaning attempts to make the experience more accessible, but they are often ad-hoc, one-off fixes that clutter the HTML with unnecessary, redundant, and even detrimental code. Examples:
-- Harcoded `tabindex` attributes on elements that should not be focusable
+- Hardcoded `tabindex` attributes on elements that should not be focusable
 - Overzealous and unmanageable use of `aria-live` that creates a broken experience
 
 I firmly believe that accessibility solutions should be simple and elegant, minimize code clutter (and potential for future issues), and rely on a foundation of semantic HTML and minimal `aria-*` and `role` attributes to improve the accessible experience. A11yKit provides a set of tools that makes announcing important messages to screen reader users, and managing focus, easy and manageable.
 
-With that said - A11yKit is not a cure-all for your accessibility challenges.  While the goal of A11yKit is to make these techniques easier to manage, missuse can lead to an inaccessible experience. Use these functions minimally and with great care - and **always test your experiences using screen readers**.
+With that said - A11yKit is not a cure-all for your accessibility challenges.  While the goal of A11yKit is to make these techniques easier to manage, misuse can lead to an inaccessible experience. Use these functions minimally and with great care - and **always test your experiences using screen readers**.
 
 Questions? Thoughts? Submit an issue/question on the [A11yKit GitHub page](https://github.com/patrickfox/a11ykit/issues).
 

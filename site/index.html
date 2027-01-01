@@ -16,97 +16,114 @@
   @font-face { font-family: "Atkinson Next"; src: url("./fonts/next.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
   @font-face { font-family: "Atkinson Mono"; src: url("./fonts/mono.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
 
+  /* Colors come from the A11yFox blog, in both color schemes. */
   :root {
     color-scheme: light dark;
-    --paving: #ffc933; --dome: #e0a400; --ink: #1b2340; --on-ink: #fff;
-    --page: #fff; --text: #1b2340; --soft: #4c5470; --code: #edf0f5; --rule: #c3c9d6; --link: #1f45b5;
+    --page: #fcfbfd; --hero: #f5f3f6; --band: #dfdbe2; --code: #f5f3f6;
+    --text: #1f1925; --muted: #59555f; --line: #cec8d3;
+    --accent: #643470; --on-accent: #fff;
+    /* The header and demo panel are dark in both schemes. */
+    --panel: #2b2432; --panel-deep: #1f1925; --panel-line: #473e51;
+    --on-panel: #f5f3f6; --on-panel-muted: #b7b3ba; --yellow: #d7c444;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --page: #1b2340; --text: #f3f5fa; --soft: #bcc4d9; --code: #28325a; --rule: #4a5582; --link: #ffc933; }
+    :root {
+      --page: #1f1925; --hero: #16111a; --band: #0f0a10; --code: #2b2432;
+      --text: #f5f3f6; --muted: #b7b3ba; --line: #473e51;
+      --accent: #d7c444; --on-accent: #16111a;
+    }
   }
 
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--page); color: var(--text); font: 1.125rem/1.55 "Atkinson Next", system-ui, sans-serif; }
-  .wrap { width: min(100% - 2.5rem, 68rem); margin-inline: auto; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 1.125rem/1.6 "Atkinson Next", system-ui, sans-serif; }
+  .wrap { width: min(100% - 2.5rem, 70rem); margin-inline: auto; }
   p { margin: 0 0 1rem; max-width: 62ch; }
-  a { color: var(--link); text-underline-offset: .18em; }
+  a { color: var(--accent); text-underline-offset: .18em; }
   code, pre { font-family: "Atkinson Mono", ui-monospace, monospace; }
-  :focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+  h1, h2, h3 { text-wrap: balance; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 
-  .skip { position: absolute; left: 1rem; top: -5rem; z-index: 1; padding: .6rem 1rem; background: var(--ink); color: var(--on-ink); }
+  .skip { position: absolute; left: 1rem; top: -6rem; z-index: 1; padding: .6rem 1rem; background: var(--yellow); color: var(--panel-deep); }
   .skip:focus { top: 1rem; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  /* The yellow area is the same in both color schemes, so its colors are fixed. */
-  .platform { background: var(--paving); color: var(--ink); }
-  .platform a { color: var(--ink); }
-  .platform :focus-visible { outline-color: var(--ink); }
+  .top { background: var(--panel); color: var(--on-panel); border-bottom: 3px solid var(--panel-line); }
+  .top .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 2rem; padding-block: 1.1rem; }
+  .top a { color: inherit; display: inline-block; padding-block: .35rem; }
+  .top p { margin: 0; }
+  .name { margin-right: .6rem; font-size: 1.5rem; font-weight: 800; }
+  .top ul, footer ul { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin: 0; padding: 0; list-style: none; }
+  .top :focus-visible, .panel :focus-visible { outline-color: var(--yellow); }
 
-  .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 2rem; padding-block: 1.25rem; }
-  .name { font-size: 1.35rem; font-weight: 800; }
-  .top ul { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin: 0; padding: 0; list-style: none; }
-  .top li a { display: inline-block; padding-block: .35rem; }
+  .hero { background: var(--hero); text-align: center; padding-block: clamp(3rem, 7vw, 5.5rem) 3.5rem; }
+  h1 { max-width: 20ch; margin: 0 auto 1.5rem; font-size: clamp(2.25rem, 6vw, 4rem); line-height: 1.12; font-weight: 800; letter-spacing: -.015em; }
+  .lede { max-width: 38rem; margin-inline: auto; color: var(--muted); font-size: 1.25rem; }
+  .install { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; margin-top: 1.75rem; }
+  .install code { padding: .6rem 1rem; border: 1px solid var(--line); background: var(--page); font-size: 1rem; overflow-wrap: anywhere; }
 
-  .hero { display: grid; gap: 2.5rem; padding-block: clamp(2rem, 6vw, 4.5rem) clamp(2.5rem, 6vw, 4.5rem); }
-  @media (min-width: 58rem) { .hero { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 4rem; align-items: end; } }
-  h1 { margin: 0 0 2rem; font-size: clamp(2.1rem, 6.2vw, 4rem); line-height: 1.42; font-weight: 700; text-wrap: balance; letter-spacing: -.015em; }
-  h1 span { padding: .04em .28em .1em; background: var(--ink); color: var(--on-ink); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-  .lede { font-size: 1.3rem; line-height: 1.5; max-width: 42ch; }
-
-  .install { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
-  .install code { padding: .55rem .9rem; border: 2px solid var(--ink); font-size: 1rem; overflow-wrap: anywhere; }
-
-  button { font: inherit; font-weight: 650; padding: .6rem 1.15rem; border: 2px solid var(--ink); border-radius: 4px; background: var(--ink); color: var(--on-ink); cursor: pointer; }
-  button.plain { background: transparent; color: inherit; border-color: currentColor; }
+  button { font: inherit; font-weight: 650; padding: .6rem 1.2rem; border: 2px solid var(--accent); border-radius: 0; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+  button.plain { background: transparent; color: var(--accent); }
   button:hover { text-decoration: underline; text-underline-offset: .2em; }
 
-  .demo { padding-top: 1.25rem; border-top: 4px solid var(--ink); }
-  .demo h2 { margin: 0 0 .6rem; font-size: 1.5rem; }
-  .demo p:last-child { margin: 1rem 0 0; }
-  .demo .small { font-size: 1rem; }
+  /* The panel sits across the line between the hero and the page. */
+  .stage { background: linear-gradient(var(--hero) 50%, var(--page) 50%); }
+  .panel { padding: clamp(1.5rem, 4vw, 3rem); border: 1px solid var(--panel-line); background: var(--panel); color: var(--on-panel); }
+  .panel h2 { margin: 0 0 .5rem; }
+  .panel button { border-color: var(--yellow); background: var(--yellow); color: var(--panel-deep); }
+  .outcomes { display: grid; gap: 1rem; margin-block: 1.75rem; }
+  @media (min-width: 44rem) { .outcomes { grid-template-columns: 1fr 1fr; } }
+  .outcome { padding: 1.4rem; border: 2px solid var(--panel-line); background: var(--panel-deep); }
+  .outcome h3, .outcome p { margin: 0; }
+  .outcome h3 { font-size: 1.15rem; }
+  .outcome svg { display: block; width: 100%; height: auto; margin-block: 1.1rem; fill: none; stroke: var(--on-panel-muted); stroke-width: 4; stroke-linecap: round; }
+  .heard { border-color: var(--yellow); }
+  .heard svg { stroke: var(--yellow); }
 
-  /* Truncated domes: the strip that marks a platform edge. */
-  .edge { height: 4.5rem; background: radial-gradient(circle at 50% 50%, var(--dome) 0 .5rem, transparent .55rem) center top / 1.5rem 1.5rem; }
+  main > .section { padding-top: clamp(3.5rem, 8vw, 6rem); }
+  main h2 { font-size: clamp(1.7rem, 3.5vw, 2.3rem); line-height: 1.2; font-weight: 750; letter-spacing: -.01em; }
+  .section h2 { margin: 0 0 1rem; }
+  .split { display: grid; gap: 2rem; }
+  .split > *, .job { min-width: 0; }
+  @media (min-width: 54rem) { .split { grid-template-columns: 1fr 1.1fr; gap: 4rem; align-items: start; } }
 
-  main > section { padding-block: clamp(2.75rem, 7vw, 5rem) 0; }
-  main h2 { margin: 0 0 1rem; font-size: clamp(1.6rem, 3.4vw, 2.2rem); line-height: 1.2; letter-spacing: -.01em; }
-  pre { margin: 0; padding: 1rem 1.15rem; background: var(--code); font-size: 1rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+  pre { margin: 0; padding: 1.15rem 1.3rem; border-left: 3px solid var(--accent); background: var(--code); font-size: 1rem; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .jobs { display: grid; gap: 2.75rem 4rem; margin-top: 2rem; }
+  @media (min-width: 48rem) { .jobs { grid-template-columns: 1fr 1fr; } }
+  .job h3 { margin: 0 0 .3rem; font-size: 1.35rem; }
 
-  @media (max-width: 30rem) { pre { padding: .9rem; font-size: .875rem; } }
-
-  .split { display: grid; gap: 1.5rem; }
-  @media (min-width: 52rem) { .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 3.5rem; align-items: start; } }
-
-  .job { padding-block: 1.75rem; border-top: 1px solid var(--rule); }
-  .job h3 { margin: 0 0 .4rem; font-size: 1.3rem; }
-  .job p { margin: 0; }
+  .intro { font-size: 1.25rem; }
+  .reasons { display: grid; gap: 2rem 2.5rem; margin-top: 2rem; }
+  @media (min-width: 54rem) { .reasons { grid-template-columns: repeat(3, 1fr); } }
+  .reasons > div { padding-left: 1.3rem; border-left: 3px solid var(--accent); }
+  .reasons h3 { margin: 0 0 .5rem; font-size: 1.35rem; line-height: 1.3; }
+  .reasons p:last-child { margin-bottom: 0; }
 
   .scroll { overflow-x: auto; }
-  table { width: 100%; max-width: 48rem; border-collapse: collapse; margin: 1.5rem 0; }
-  caption { text-align: left; color: var(--soft); padding-bottom: .75rem; }
-  th, td { text-align: left; padding: .7rem 1.5rem .7rem 0; border-bottom: 1px solid var(--rule); font-weight: 400; }
-  thead th { font-weight: 700; }
-  tbody th { font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; }
+  caption { padding-bottom: .5rem; text-align: left; color: var(--muted); }
+  th, td { padding: .7rem 1rem .7rem 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; }
+  th { font-weight: 700; }
 
-  footer { margin-top: clamp(3rem, 8vw, 6rem); padding-block: 2rem 3rem; border-top: 1px solid var(--rule); color: var(--soft); }
-  footer ul { display: flex; flex-wrap: wrap; gap: .35rem 1.5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+  footer { margin-top: clamp(4rem, 9vw, 6.5rem); padding-block: 2.5rem; background: var(--band); }
+  footer a { color: inherit; }
+  footer p { margin: 1rem 0 0; }
 
-  dialog { width: min(100% - 2rem, 34rem); padding: 1.75rem; border: 4px solid var(--ink); background: #fff; color: var(--ink); color-scheme: light; }
-  dialog::backdrop { background: rgb(27 35 64 / .7); }
-  dialog :focus-visible { outline-color: var(--ink); }
-  dialog h2 { margin: 0 0 .75rem; font-size: 1.5rem; }
+  dialog { width: min(100% - 2rem, 34rem); padding: 1.75rem; border: 3px solid var(--accent); background: var(--page); color: var(--text); }
+  dialog::backdrop { background: rgb(15 10 16 / .75); }
+  dialog h2 { margin: 0 0 .75rem; font-size: 1.6rem; }
   .actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1.25rem; }
-  .result { min-height: 6.2em; margin: 0 0 1rem; padding: .8rem 1rem; background: #edf0f5; }
+  .result { min-height: 6.5em; margin: 0 0 1.25rem; padding: .9rem 1.1rem; border-left: 3px solid var(--accent); background: var(--code); }
 
-  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media (forced-colors: active) { dialog, button, pre { border: 2px solid; } }
+  @media (max-width: 30rem) { pre { padding-inline: 1rem; font-size: .875rem; } }
+  @media (forced-colors: active) { .outcome svg { stroke: CanvasText; } }
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
 
-<div class="platform">
-  <header class="wrap top">
-    <span class="name">A11yKit</span>
+<header class="top">
+  <div class="wrap">
+    <p><span class="name">A11yKit</span> by Patrick Fox</p>
     <nav aria-label="Site">
       <ul>
         <li><a href="./test-manual/">Test harness</a></li>
@@ -115,31 +132,96 @@
         <li><a href="https://www.npmjs.com/package/@a11yfox/a11ykit">npm</a></li>
       </ul>
     </nav>
-  </header>
-</div>
+  </div>
+</header>
 
 <main id="main" tabindex="-1">
-  <div class="platform">
-    <div class="wrap hero">
-      <div>
-        <h1><span>When your page changes, make sure everyone hears about it.</span></h1>
-        <p class="lede">A11yKit is a small JavaScript library that announces messages to screen readers, moves focus, hides content and respects motion preferences. It has no dependencies.</p>
-        <div class="install">
-          <code id="install">npm install @a11yfox/a11ykit</code>
+  <div class="hero">
+    <div class="wrap">
+      <h1>When your page changes, make sure everyone hears about it.</h1>
+      <p class="lede">A11yKit is a small JavaScript library that gives your whole team one reliable way to announce messages to screen readers and move focus. It has no dependencies.</p>
+      <div class="install">
+        <code id="install">npm install @a11yfox/a11ykit</code>
           <button type="button" class="plain" id="copy">Copy install command</button>
-        </div>
       </div>
-      <section class="demo" aria-labelledby="demo-title">
-        <h2 id="demo-title">Hear the difference</h2>
-        <p>An open modal silences ordinary live regions. Turn on your screen reader, open this one, and compare.</p>
-        <button type="button" id="open">Open the demo dialog</button>
-        <p class="small" id="support" hidden>Your browser doesn't have ARIA Notify, which A11yKit needs here, so both buttons will be silent. Try Chrome or Edge 141, Firefox 150, or Safari 27 on macOS 27, or anything newer.</p>
-      </section>
     </div>
-    <div class="edge" aria-hidden="true"></div>
   </div>
 
-  <section class="wrap split" aria-labelledby="modal-title">
+  <section class="stage" aria-labelledby="demo-title">
+    <div class="wrap">
+      <div class="panel">
+        <h2 id="demo-title">Hear the difference</h2>
+        <p>An open modal silences ordinary live regions. Turn on your screen reader, open this one, and compare.</p>
+        <div class="outcomes">
+          <div class="outcome">
+            <h3>Plain live region</h3>
+            <svg viewBox="0 0 316 64" aria-hidden="true" focusable="false"><path d="M2 32v.01M10 32v.01M18 32v.01M26 32v.01M34 32v.01M42 32v.01M50 32v.01M58 32v.01M66 32v.01M74 32v.01M82 32v.01M90 32v.01M98 32v.01M106 32v.01M114 32v.01M122 32v.01M130 32v.01M138 32v.01M146 32v.01M154 32v.01M162 32v.01M170 32v.01M178 32v.01M186 32v.01M194 32v.01M202 32v.01M210 32v.01M218 32v.01M226 32v.01M234 32v.01M242 32v.01M250 32v.01M258 32v.01M266 32v.01M274 32v.01M282 32v.01M290 32v.01M298 32v.01M306 32v.01M314 32v.01"/></svg>
+            <p>Silent while the modal is open</p>
+          </div>
+          <div class="outcome heard">
+            <h3>A11yKit</h3>
+            <svg viewBox="0 0 316 64" aria-hidden="true" focusable="false"><path d="M2 32v.01M10 30v3M18 28v9M26 29v5M34 29v6M42 26v12M50 29v5M58 32v.01M66 27v9M74 21v21M82 26v13M90 24v17M98 14v36M106 20v23M114 32v1M122 30v5M130 27v10M138 27v10M146 23v18M154 10v44M162 15v34M170 31v2M178 20v23M186 25v13M194 32v1M202 28v8M210 18v28M218 19v26M226 31v2M234 19v26M242 21v23M250 30v5M258 31v2M266 29v5M274 28v8M282 31v1M290 27v10M298 28v8M306 31v2M314 32v1"/></svg>
+            <p>“Address saved”</p>
+          </div>
+        </div>
+        <p id="support" hidden>Your browser doesn't have ARIA Notify, which A11yKit needs here, so both buttons will be silent. Try Chrome or Edge 141, Firefox 150, or Safari 27 on macOS 27, or anything newer.</p>
+        <button type="button" id="open">Open the demo dialog</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section" aria-labelledby="why-title">
+    <h2 id="why-title">Why use A11yKit?</h2>
+    <p class="intro">Accessibility fixes tend to pile up. One developer adds a live region, another adds a <code>tabindex</code>, and before long the code is hard to maintain and the fixes get in each other's way. A11yKit gives your whole team one way to do each job.</p>
+    <div class="reasons">
+      <div>
+        <h3>One place for announcements</h3>
+        <p>When every component has its own live region, messages can cut each other off or go missing. With <code>announce()</code>, every message goes through one function.</p>
+        <p>It manages the live region, and switches to ARIA Notify when a modal blocks it. It <a href="https://github.com/patrickfox/a11ykit#joining">combines messages</a> that arrive close together while a modal is open, or everywhere with <a href="https://github.com/patrickfox/a11ykit#configureannounceconfig">one setting</a>.</p>
+      </div>
+      <div>
+        <h3>Focus without hardcoded tabindex</h3>
+        <p>Sometimes focus needs to move to something that can't normally receive it, such as a heading after an item is deleted.</p>
+        <p><code>access()</code> makes the element focusable, moves focus there, and cleans up when focus leaves. Nothing extra stays in your HTML.</p>
+      </div>
+      <div>
+        <h3>A habit your team can share</h3>
+        <p>Two functions are easier to learn, review and search for than a different fix in every component.</p>
+        <p>When browsers or screen readers change, you can update one library instead of hunting through your code.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section" aria-labelledby="jobs-title">
+    <h2 id="jobs-title">What it does</h2>
+    <div class="jobs">
+      <div class="job">
+        <h3>Announce a message</h3>
+        <p>Tell screen reader users what changed without moving their focus.</p>
+        <pre><code>announce('3 results loaded');</code></pre>
+      </div>
+      <div class="job">
+        <h3>Move focus</h3>
+        <p>Put focus on any element, whether or not it can normally receive it.</p>
+        <pre><code>access(document.querySelector('h2'));</code></pre>
+      </div>
+      <div class="job">
+        <h3>Hide content</h3>
+        <p>Take part of the page away from screen readers and the keyboard, then bring it back.</p>
+        <pre><code>ariaHide(sidebar);
+ariaUnhide(sidebar);</code></pre>
+      </div>
+      <div class="job">
+        <h3>Respect motion preferences</h3>
+        <p>Check whether someone prefers reduced motion, or keep a class on the page that follows their setting.</p>
+        <pre><code>const stop = watchReducedMotion({
+  className: 'reduce-motion'
+});</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section split" aria-labelledby="modal-title">
     <div>
       <h2 id="modal-title">New in 2.1: announcements during a modal</h2>
       <p>When a native modal is open, the browser blocks the page behind it. That includes the live region most announcements depend on, so “Address saved” is never spoken.</p>
@@ -156,32 +238,12 @@ saveButton.addEventListener('click', async () =&gt; {
 });</code></pre>
   </section>
 
-  <section class="wrap" aria-labelledby="jobs-title">
-    <h2 id="jobs-title">What it does</h2>
-    <div class="job split">
-      <div><h3>Announce a message</h3><p>Tell screen reader users what changed without moving their focus.</p></div>
-      <pre><code>announce('3 results loaded');</code></pre>
+  <section class="wrap section split" aria-labelledby="tested-title">
+    <div>
+      <h2 id="tested-title">Tested by listening</h2>
+      <p>Automated tests can check the page's code, but they can't tell you whether anything was spoken. So each release is also tested by hand with real screen readers.</p>
+      <p>Firefox, Edge and mobile screen readers haven't been tested yet. If you use one of them, <a href="./test-manual/">run the test harness</a>. It tells you what you should hear at each step, and can open a GitHub issue with your results filled in.</p>
     </div>
-    <div class="job split">
-      <div><h3>Move focus</h3><p>Put focus on any element, such as a heading after an item is deleted. You don't need to add <code>tabindex</code> to your HTML.</p></div>
-      <pre><code>access(document.querySelector('h2'));</code></pre>
-    </div>
-    <div class="job split">
-      <div><h3>Hide content</h3><p>Take part of the page away from screen readers and the keyboard, then bring it back.</p></div>
-      <pre><code>ariaHide(sidebar);
-ariaUnhide(sidebar);</code></pre>
-    </div>
-    <div class="job split">
-      <div><h3>Respect motion preferences</h3><p>Check whether someone prefers reduced motion, or keep a class on the page that follows their setting.</p></div>
-      <pre><code>const stop = watchReducedMotion({
-  className: 'reduce-motion'
-});</code></pre>
-    </div>
-  </section>
-
-  <section class="wrap" aria-labelledby="tested-title">
-    <h2 id="tested-title">Tested by listening</h2>
-    <p>Automated tests can check the page's code, but they can't tell you whether anything was spoken. So each release is also tested by hand with real screen readers.</p>
     <div class="scroll" tabindex="0" role="region" aria-labelledby="tested-caption">
       <table>
         <caption id="tested-caption">Where ARIA Notify was heard in a native modal</caption>
@@ -194,10 +256,9 @@ ariaUnhide(sidebar);</code></pre>
         </tbody>
       </table>
     </div>
-    <p>Firefox, Edge and mobile screen readers haven't been tested yet. If you use one of them, <a href="./test-manual/">run the test harness</a>. It tells you what you should hear at each step, and can open a GitHub issue with your results filled in.</p>
   </section>
 
-  <section class="wrap" aria-labelledby="care-title">
+  <section class="wrap section" aria-labelledby="care-title">
     <h2 id="care-title">Use it with care</h2>
     <p>A11yKit won't make a page accessible by itself. Start with semantic HTML, announce only what people need to hear, and always test with a screen reader.</p>
   </section>
