@@ -383,8 +383,41 @@ bypass a queue is a separate decision from whether queuing works.
 
 Like the initialization rig, it implements each strategy inline and does not
 import the library; *Replace* copies how `src/announce.ts` writes once its
-region is registered. Unlike that rig, it is published with the site, because
-the question it asks is still open.
+region is registered. Unlike that rig, it is published with the site, so that
+others can run it on more pairings.
+
+### Burst rig results
+
+Run between 2026-12-31 and 2027-01-01 with VoiceOver and Brave on macOS 26.7.3,
+VoiceOver and Safari 27.3.1 on macOS 27.3.1, and NVDA 2026.3.3 and JAWS
+2026.2608.25 with Chrome 159 on Windows 11.
+
+| | VO / Brave | VO / Safari | NVDA / Chrome | JAWS / Chrome |
+|---|---|---|---|---|
+| A later polite message, live region | interrupts | waits | waits | waits |
+| A later message, `ariaNotify()` | interrupts | interrupts | waits | waits |
+| Three `ariaNotify()` calls, same task | 1 heard | 1 heard | 2 heard | 3 heard |
+| Three `ariaNotify()` calls, 50ms apart | 1 heard | 1 heard | 3 heard | 3 heard |
+| The same, joined over 50ms | 1 heard | 1 heard | 3 heard | 3 heard |
+| The same, joined over 100ms or 150ms | 3 heard | 3 heard | 3 heard | 3 heard |
+| `document.ariaNotify()` in a native dialog | spoke | spoke | spoke | spoke |
+| Joined without added periods | run together | run together | run together | run together |
+| Joined with added periods | clear pauses | clear pauses | clear pauses | clear pauses |
+| The same message twice, 4 seconds apart | both heard | both heard | both heard | both heard |
+| Long message, region emptied after 500ms | finished | finished | finished | finished |
+| Sent in the same task as a focus move | **lost** | heard | heard | heard |
+| Sent 150ms after a focus move | heard | heard | heard | heard |
+
+What they decided:
+
+- **Joining stays at 150ms.** 50ms loses messages. 100ms worked, but was not tested
+  with a focus move, which loses a message sent at once in Brave.
+- **Added periods stay.**
+- **`ariaNotify()` gets no repeat handling.** Repeats closer than 4 seconds were not
+  tested.
+- **Priority made no audible difference** on any pairing.
+- **The live region stays the default outside modals.** In Safari it lets the
+  current message finish, and `ariaNotify()` does not.
 
 ## announce() inside a modal dialog
 
@@ -400,35 +433,39 @@ Group 6 covers it. 6.1 to 6.4 use a native `<dialog>` opened with
 where the author does it by hand. 6.8 and 6.9 go back to a native `<dialog>` to
 check keys and joined announcements.
 
-| Case | Chromium macOS / VO | WebKit macOS / VO | Chrome Win 11 / NVDA | Chrome Win 11 / JAWS |
+| Case | 2.0.0, Brave / VO | 2.1, Safari / VO | 2.1, Chrome / NVDA | 2.1, Chrome / JAWS |
 |---|---|---|---|---|
-| 6.1 Region created before the modal | **silent** | — | — | — |
-| 6.2 First `announce()` while modal open | **silent** | — | — | — |
-| 6.3 Announce after the modal closes | spoke | — | — | — |
-| 6.4 Region placed inside the dialog | spoke | — | — | — |
-| 6.5 `aria-hidden` background, region outside it | **silent** | — | — | — |
-| 6.6 `aria-hidden` background, region inside it | silent, then spoke once revealed | — | — | — |
-| 6.7 `aria-modal` only, nothing hidden | not yet run | — | — | — |
-| 6.8 Only the latest announcement for a key | not yet run | — | — | — |
-| 6.9 Announcements made close together | not yet run | — | — | — |
+| 6.1 Region created before the modal | **silent** | spoke | spoke | not run |
+| 6.2 First `announce()` while modal open | **silent** | spoke | spoke | spoke |
+| 6.3 Announce after the modal closes | spoke | spoke | spoke | spoke |
+| 6.4 Region placed inside the dialog | spoke | spoke | spoke | spoke |
+| 6.5 `aria-hidden` background, region outside it | **silent** | **silent** from the keyboard, spoke with the mouse | spoke | spoke |
+| 6.6 `aria-hidden` background, region inside it | silent, then spoke once revealed | silent, then spoke once revealed | silent, then spoke once revealed | silent, then spoke once revealed |
+| 6.7 `aria-modal` only, nothing hidden | not run | **silent** from the keyboard, spoke with the mouse | spoke | spoke |
+| 6.8 Only the latest announcement for a key | not run | as expected | as expected | as expected |
+| 6.9 Announcements made close together | not run | all heard | all heard | all heard |
 
-One pairing so far: VoiceOver on macOS with Brave. The environment fields were
-left empty on that run, so the exact versions are not recorded. These results are
-from 2.0.0, before `announce()` used `document.ariaNotify()` for native dialogs, so
-6.1 and 6.2 need running again.
+Versions for 2.1: VoiceOver with Safari 27.3.1 on macOS 27.3.1, NVDA 2026.3.3 and
+JAWS 2026.2608.25 with Chrome 159 on Windows 11. The 2.0.0 run was on macOS, and
+its exact versions were not recorded. Brave has not been run again with 2.1. The
+JAWS run predates the instruction to press Submit from the keyboard, so how 6.5
+and 6.7 were pressed there is unknown.
+
+2.1 uses `document.ariaNotify()` while a native dialog blocks the live region,
+which is why 6.1 and 6.2 now speak. The findings below are about the live region.
 
 **A region in `document.body` is not announced while a modal is open, and the
 same region inside the dialog is.** 6.1 is the tightest evidence: the priming
 message was heard and the message from inside the dialog was not, same region
 and same call, with nothing changed but the modal.
 
-**This is not a native `<dialog>` problem.** 6.5 failed too, and `aria-hidden`
+**This is not only a native `<dialog>` problem.** 6.5 failed too, and `aria-hidden`
 cannot explain that one — the region sits in `document.body`, outside the
 subtree that was hidden, and `aria-hidden` does not affect non-descendants.
 That leaves `aria-modal="true"`, which is specified to make assistive
-technology treat everything outside the dialog as unavailable. 6.7 exists to
-confirm it directly rather than by elimination; until it has been run, read 6.5
-as "something about the ARIA modal pattern" rather than as a named attribute.
+technology treat everything outside the dialog as unavailable. 6.7 confirms it
+for VoiceOver with Safari: nothing was hidden, and the region was still silent from
+the keyboard.
 
 **6.3 passing rules out the worse version of this bug.** `announce()` marks the
 region registered once its 100ms timer fires, whether or not the region was
@@ -440,15 +477,24 @@ the modal is up and recovers on its own afterwards.
 
 `announce()` adopts an existing `#announce-this` instead of creating its own, so
 placing that element inside the dialog works today with no change to the
-library. That is what 6.4 measures. 6.6 is the limit: a region inside a subtree
+library. That is what 6.4 measures. Set `aria-live` on it before adding it:
+VoiceOver with Safari 27.3.1 stayed silent, even on later announcements, when
+`announce()` was left to set it on a plain `<div>`, and spoke when it was there
+from the start. 6.6 is the limit: a region inside a subtree
 the author later hides goes silent again. Containment decides this, not the
 dialog.
 
-Nothing is fixed in the library yet. The planned fix is `document.ariaNotify()`
-where the browser supports it, which Part 3 of the burst rig heard with both
-kinds of modal open on VoiceOver with Brave. Moving the region into the open
-modal was considered and rejected. The remaining pairings still need a run; see
-[#34](https://github.com/patrickfox/a11ykit/issues/34).
+Since 2.1 the workaround is only needed in browsers without
+`document.ariaNotify()`. Moving the region into the open modal from the library was
+considered and rejected. See [#34](https://github.com/patrickfox/a11ykit/issues/34).
+
+### Press buttons from the keyboard
+
+In 6.5, 6.7 and 7.2, press Submit from the keyboard. With VoiceOver and Safari
+27.3.1, a live region outside an open `aria-modal` dialog was silent when Submit
+was pressed with Enter and heard when it was clicked with the mouse. Waiting a
+second before announcing made no difference. Focus may be why, since clicking a
+button in Safari doesn't focus it, but that hasn't been tested.
 
 ## Browsers without inert
 
@@ -481,7 +527,9 @@ what most of these cases exercise.
 ## configureAnnounce()
 
 Group 7 covers it. The setting stays on until the page reloads, so run this group
-last and reload before running any other case. None of it has been run yet.
+last and reload before running any other case. 7.1 to 7.3 pass with VoiceOver and
+Safari 27.3.1, NVDA 2026.3.3 and JAWS 2026.2608.25. 7.2 is the fix for the silence
+in 6.5 and 6.7, and was confirmed from the keyboard in Safari.
 
 ## Adding a case
 

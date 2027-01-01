@@ -27,9 +27,14 @@ is checked by hand against real assistive technology, using the harness in
 
 | Screen reader | Browsers |
 |---|---|
+| VoiceOver (macOS 27) | Safari 27 |
 | VoiceOver (macOS 26) | Safari 26, Chrome, Brave |
-| NVDA 2026.2 (Windows 11) | Chrome |
-| JAWS (Windows 11) | Chrome |
+| NVDA 2026 (Windows 11) | Chrome |
+| JAWS 2026 (Windows 11) | Chrome |
+
+For 2.1, the runs covered what changed: announcements during modals, joining,
+keys and `configureAnnounce()`. VoiceOver with Safari 27, NVDA and JAWS were each
+run again for it.
 
 Each case states what to do, what you should hear, and the specific symptom that
 counts as a failure — so a result is a judgement about speech, not about markup.
@@ -58,7 +63,15 @@ npm install @a11yfox/a11ykit
 ```
 
 ```js
-import { access, announce, ariaHide, ariaUnhide, prefersReducedMotion, watchReducedMotion } from '@a11yfox/a11ykit';
+import {
+  access,
+  announce,
+  configureAnnounce,
+  ariaHide,
+  ariaUnhide,
+  prefersReducedMotion,
+  watchReducedMotion
+} from '@a11yfox/a11ykit';
 ```
 
 ### No build step
@@ -166,50 +179,183 @@ Certain scenarios merit focus management:
 
 ---
 
-### `announce(message, manners?)`
+### `announce(message, manners?, options?)`
 
-Announce any message to screen readers users
+Announce a message to screen reader users without moving focus.
 
 **Parameters:**
-- `message: string` - The message to announce. Inserted as text, so markup in the string is read literally rather than rendered — safe to pass user- or server-supplied content.
-- `manners?: 'polite' | 'assertive'` - Announcement priority (default: 'polite')
+- `message: string` - The message to announce. Markup is read literally, not rendered, so it is safe to pass user- or server-supplied content.
+- `manners?: 'polite' | 'assertive'` - Announcement priority (default: `'polite'`)
+- `options?: { key?: string }` - Optional. When announcements are being joined, a later one replaces an earlier one with the same `key`. See [Keys](#keys).
 
-**Returns:** `HTMLElement` - The announcer element
-
-**Behavior:**
-- Creates or reuses a single `#announce-this` element
-- Temporarily sets `aria-live="off"` then back to specified value for reliable announcements
-- Automatically clears announcements after 500ms
-- Delays the **first** announcement of a page session by 100ms, so the live
-  region is registered in the accessibility tree before it is written to.
-  Without that wait the first announcement is silently dropped. Every later
-  call writes immediately. If several announcements are made before the region
-  registers, the most recent one is spoken.
-- Appends a non-breaking space to every other repeat of the same message.
-  Screen readers suppress text they have just spoken, so announcing an
-  identical string twice is otherwise silent even after the region has emptied
-  itself. The character is not spoken; it only makes consecutive announcements
-  textually distinct. `announce()` returns the region, so note that its
-  `textContent` may carry that trailing character — compare with `.trim()` if
-  you assert on it.
-- Cancels previous announcements when new ones are made
+**Returns:** `HTMLElement` - The live region. **Deprecated:** the return value will be removed in a future release, so don't rely on it. The region stays empty when `ariaNotify()` is used.
 
 **Example:**
 ```typescript
-// Polite announcement (won't interrupt screen reader)
+// Polite: for most messages
 announce('Form saved successfully');
 
-// Assertive announcement (interrupts current speech)
+// Assertive: for urgent messages only
 announce('Error: Please correct the highlighted fields', 'assertive');
+```
 
-// Chained announcements (cancels previous)
-announce('Loading...', 'polite');
-// Later...
-announce('Content loaded', 'polite');
+Write each message so it makes sense by itself. Users may hear it right after
+another one, or without the one before it. "3 results loaded" works in either
+case. "3" or "Done" doesn't.
+
+#### How announcements are delivered
+
+By default, `announce()` uses a live region. A native modal
+(`<dialog>` opened with `showModal()`) makes the rest of the page inert, and a
+live region in the page behind it is silent. So when a native modal or `inert`
+blocks the live region, `announce()` uses
+[`document.ariaNotify()`](https://developer.mozilla.org/en-US/docs/Web/API/Document/ariaNotify)
+instead. You don't need to change any code.
+
+| `transport` setting | Live region reachable | Live region blocked |
+|---|---|---|
+| Not set | Live region | `ariaNotify()`, with joining |
+| `'ariaNotify'` | `ariaNotify()`, with joining | `ariaNotify()`, with joining |
+| `'live-region'` | Live region | Live region, which is silent |
+
+Where the browser doesn't support `ariaNotify()`, every announcement goes
+through the live region, and `'ariaNotify'` still joins them. To change the
+setting, see [`configureAnnounce()`](#configureannounceconfig).
+
+**With the live region:**
+- Creates or reuses a single `#announce-this` element.
+- Each announcement replaces the text of the one before. If several are made in
+  the same task, only the last is heard. If they are further apart, whether the
+  earlier one finishes depends on the screen reader.
+- Waits 100ms before the **first** announcement, so that screen readers know
+  about the region before its text changes. Without the wait, the first
+  announcement is silent. If several are made during it, the latest is spoken.
+- Empties the region after 500ms.
+- Adds a non-breaking space to every other repeat of the same message, because
+  screen readers can skip text they have just spoken. The space isn't spoken,
+  but use `.trim()` if your tests check the region's text.
+
+#### Joining
+
+Announcements made close together can cut each other off. When `announce()` uses
+`ariaNotify()`, it waits 150ms after the first announcement, then sends
+everything made in that time as one message:
+
+- Assertive announcements come first, then polite ones, each in the order made.
+  If any is assertive, the whole message is.
+- A period is added between announcements that don't already end a sentence, so
+  there is a pause between them.
+
+```typescript
+// With a native modal open
+announce('Address saved');
+announce('Shipping updated');
+// Sent as "Address saved. Shipping updated"
+```
+
+An announcement made after the 150ms can still interrupt the one being spoken.
+
+#### Keys
+
+Some announcements are only worth hearing in their latest form, such as a
+changing result count. Give them the same `key`, and only the latest is kept:
+
+```typescript
+// With a native modal open
+announce('Loading results', 'polite', { key: 'results' });
+announce('3 results loaded', 'polite', { key: 'results' });
+// Sent as "3 results loaded"
+```
+
+Keys only matter while announcements are being joined. They have no effect on
+announcements more than 150ms apart, or on those sent through the live region
+without joining.
+
+#### Support for announcements during a modal
+
+`ariaNotify()` is available in Chrome and Edge 141, Firefox 150, and Safari 27 on
+macOS 27. Safari 27 on macOS 26 doesn't have it.
+
+With a native modal open, the live region was silent and `document.ariaNotify()`
+was heard on each of these:
+
+| Screen reader | Browser | System |
+|---|---|---|
+| VoiceOver | Safari 27.3.1 | macOS 27.3.1 |
+| VoiceOver | Brave | macOS 26.7.3 |
+| NVDA 2026.3.3 | Chrome 159 | Windows 11 |
+| JAWS 2026 | Chrome 159 | Windows 11 |
+
+Firefox, Edge, and mobile screen readers haven't been tested.
+
+**In browsers without `ariaNotify()`**, announcements made while a native modal is
+open are still silent by default. To fix that, put the live region inside the
+dialog while it is open. `announce()` uses an existing `#announce-this` element
+if there is one:
+
+```typescript
+const dialog = document.querySelector('dialog')!;
+
+function openDialog() {
+  // Only one element can have this id
+  document.getElementById('announce-this')?.remove();
+
+  const region = document.createElement('div');
+  region.id = 'announce-this';
+  // Set this before adding the region, or Safari won't announce it
+  region.setAttribute('aria-live', 'polite');
+  region.style.cssText =
+    'position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden;';
+  dialog.append(region);
+  dialog.showModal();
+}
+
+// A closed dialog is hidden, and so is a region inside it.
+// announce() creates a new one in the page when it next needs it.
+dialog.addEventListener('close', () => {
+  document.getElementById('announce-this')?.remove();
+});
 ```
 
 **Why use `announce()`?**
-Multiple live regions create debugging complexity and conflicts. A single, managed live region with the `announce()` function is more reliable and maintainable.
+Multiple live regions create debugging complexity and conflicts. Sending every message through `announce()` gives you one place to manage them.
+
+---
+
+### `configureAnnounce(config)`
+
+Choose how `announce()` delivers messages across your app. This is optional. Call
+it once, at startup.
+
+**Parameters:**
+- `config.transport: 'ariaNotify' | 'live-region'` - How to deliver announcements. Other values are ignored.
+
+**Example:**
+```typescript
+import { configureAnnounce } from '@a11yfox/a11ykit';
+
+configureAnnounce({ transport: 'ariaNotify' });
+```
+
+**Use `'ariaNotify'` if your app has custom modals**, meaning
+`role="dialog"` with `aria-modal="true"` in place of a native `<dialog>`. They can
+silence the live region too, but `announce()` can't detect them reliably, so it
+doesn't try. In Safari with VoiceOver, for example, an announcement was silent
+when a button in the dialog was pressed from the keyboard, but heard when it was
+clicked with a mouse. Test these dialogs with the keyboard.
+
+This setting affects every announcement, not only those made during a modal:
+- Each one waits 150ms, so that others can be joined to it.
+- On VoiceOver, a new `ariaNotify()` message interrupts the one being spoken,
+  even if both are polite. In Safari, polite live region messages wait their
+  turn instead. Announcements more than 150ms apart can therefore be cut off in
+  Safari when they wouldn't be by default. NVDA and JAWS finished the first
+  message either way.
+
+**Use `'live-region'` to turn `ariaNotify()` off**, if it is accepted but not
+spoken where your users are. One cause is an `aria-notify` permissions policy
+that blocks it. Announcements are then silent while a native modal or `inert`
+blocks the live region, unless you put the region inside the dialog as shown above.
 
 ---
 
@@ -384,8 +530,8 @@ to branch in JS, or want to avoid repeating the media query across many rules.
 See [CHANGELOG.md](CHANGELOG.md) for the full history, or the
 [releases page](https://github.com/patrickfox/a11ykit/releases).
 
-Two behaviours in `announce()` are worth knowing about, because both look odd if
-you inspect the DOM and neither is accidental:
+Two behaviours of the live region that `announce()` uses are worth knowing about,
+because both look odd if you inspect the DOM and neither is accidental:
 
 - **The first announcement of a page session waits 100ms.** Screen readers only
   announce changes to a live region that was already in the accessibility tree,
@@ -438,7 +584,7 @@ npm run test:ci
 ```
 
 The test suite includes:
-- **140 tests** covering all functions
+- **277 tests** covering all functions
 - **DOM manipulation testing** with jsdom
 - **Focus management and event handling**
 - **Accessibility-specific assertions**
@@ -482,6 +628,9 @@ scripts/
 tests/
 ├── access.test.ts         # Focus management tests
 ├── announce.test.ts       # Announcement tests
+├── announce-modal.test.ts # Announcements while a modal is open
+├── announce-joining.test.ts # Joining and keys
+├── configure-announce.test.ts # Delivery setting tests
 ├── aria-hide.test.ts      # ARIA state tests
 ├── prefers-reduced-motion.test.ts # Motion preference tests
 ├── harness-sync.test.ts   # Fails if an export has no manual test case
@@ -577,6 +726,9 @@ continuously rather than at the moment you call the function.
   [`1.1.x`](https://github.com/patrickfox/a11ykit/releases/tag/v1.1.1) still
   ships the `aria-hidden` + `tabindex` implementation for those browsers, and
   remains supported
+- **`announce()`**: works without `ariaNotify()`, except while a native modal or
+  `inert` blocks the live region. See
+  [Support for announcements during a modal](#support-for-announcements-during-a-modal)
 - **UMD builds**: All browsers supporting ES5+ (IE11+)
 - **TypeScript**: Full type definitions included
 - **Source maps**: Available for all builds

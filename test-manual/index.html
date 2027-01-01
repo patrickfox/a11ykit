@@ -199,13 +199,15 @@ const dropAnnouncer = () => {
 };
 
 /**
- * Places a bare live region inside `host`.
+ * Places a live region inside `host`, the way the README says to.
  *
  * Built here rather than written into a case's sandbox markup, because
  * harness-smoke.test.ts asserts no region exists before a test is run and
- * harness-sync.test.ts forbids aria-live in this file's source. Neither needs
- * an exemption: announce() sets aria-live itself when it adopts an element it
- * did not create, so this stays a plain div.
+ * harness-sync.test.ts forbids live regions in this file's markup.
+ *
+ * aria-live is set before the region is added. announce() would set it later on
+ * a plain div, but VoiceOver with Safari 27 never announced a region in a
+ * dialog that was marked live only after it was added.
  *
  * Any existing region is removed first. Two elements sharing an id is invalid,
  * and getElementById would then resolve by document order — which would let
@@ -215,6 +217,7 @@ const placeAnnouncerIn = (host) => {
   dropAnnouncer();
   const region = document.createElement('div');
   region.id = ANNOUNCER_ID;
+  region.setAttribute('aria-live', 'polite');
   region.setAttribute(
     'style',
     'position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden;'
@@ -652,7 +655,7 @@ const CASES = [
     api: 'announce',
     group: 'announce() with a modal dialog open',
     title: 'aria-hidden background, region outside the hidden subtree',
-    do: 'Click “Open faux modal”, then click “Submit” in the panel. Listen, then close the panel and record.',
+    do: 'Click “Open faux modal”, then press “Submit” in the panel <strong>from the keyboard</strong>. Listen, then close the panel and record.',
     hear: '“Postcode is not recognised”.',
     not: 'Silence. The hidden subtree is the app root, and announce() appends its region to document.body as a sibling of it, so nothing here should be covering the region.',
     note: 'This is the pattern most modal libraries still ship: role="dialog" with aria-modal, and aria-hidden applied to the app root by hand, rather than a native dialog. Nothing is blocked, so the buttons above stay usable while the panel is open. If this passes while the native cases fail, the native dialog is the dangerous one and this pattern is accidentally safe.',
@@ -702,7 +705,7 @@ const CASES = [
     api: 'announce',
     group: 'announce() with a modal dialog open',
     title: 'aria-modal with nothing hidden, region outside the dialog',
-    do: 'Click “Open dialog (aria-modal only)”, then click “Submit” in the panel. Listen, then close the panel and record.',
+    do: 'Click “Open dialog (aria-modal only)”, then press “Submit” in the panel <strong>from the keyboard</strong>. Listen, then close the panel and record.',
     hear: '“Security code is incorrect”.',
     not: 'Silence. Nothing is hidden and nothing is inert here. The only thing marking this a modal is aria-modal="true" on the panel, so a failure means that attribute alone is enough to put a region in document.body out of reach.',
     note: 'This separates the two things the aria-hidden case changes at once. aria-hidden cannot affect a region that is not inside its subtree, which leaves aria-modal as the suspect by elimination — this measures it directly instead of inferring it. If this fails, modality itself is the problem and neither the native nor the ARIA pattern is a way around it.',
@@ -784,7 +787,7 @@ const CASES = [
     api: 'configureAnnounce',
     group: 'configureAnnounce(config)',
     title: '“ariaNotify” is heard inside a custom aria-modal dialog',
-    do: 'Click “Use ariaNotify and open faux modal”, then click “Submit” in the panel. Listen, then close the panel and record.',
+    do: 'Click “Use ariaNotify and open faux modal”, then press “Submit” in the panel <strong>from the keyboard</strong>. Listen, then close the panel and record.',
     hear: '“Postcode is not recognised”.',
     not: 'Silence. The “aria-hidden background, region outside the hidden subtree” case makes the same announcement without the setting. If that one is silent and this one speaks, the setting is the fix for custom dialogs.',
     note: 'Needs a browser that supports document.ariaNotify(). Reload before running any other group.',
