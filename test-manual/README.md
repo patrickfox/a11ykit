@@ -387,8 +387,22 @@ Each question compares the rows that share it, apart from repeats, which is one 
 | Sent in the same task as the focus move | Moves focus to a button and calls `ariaNotify()` at once | Whether a focus change drops or interrupts a message sent at the same moment |
 | Sent 150ms after the focus move | The same, 150ms later, which is when `announce()` would send it if it is joining messages | Whether `announce()` is affected in practice. If only the same-task row fails, the wait already avoids the problem |
 
-All live region messages are polite. Assertive interrupts by design, so whether it should
-bypass a queue is a separate decision from whether queuing works.
+### Part 5: mixed priorities
+
+Parts 1 and 2 give every message the same priority, so they can't show what priority
+changes. Each of these starts with the long message from Part 1. The next one arrives a
+second later, while the first is still being spoken.
+
+| Case | What the result shows |
+|---|---|
+| `ariaNotify()`: normal, then high | Whether an urgent message cuts off an ordinary one |
+| Live region: polite, then assertive | The same, to compare with |
+| `ariaNotify()`: high, then normal | Whether an ordinary message can cut off an urgent one |
+| Live region: assertive, then polite | The same, to compare with |
+| `ariaNotify()`: high, while a normal one is waiting | Whether an urgent message jumps ahead. The two are sent 200ms apart, because NVDA can drop notifications sent together |
+
+Live region messages in Parts 1, 2 and 4 are polite. Assertive appears only in Part 5 and
+in Part 3's control.
 
 Like the initialization rig, it implements each strategy inline and does not
 import the library; *Replace* copies how `src/announce.ts` writes once its
@@ -416,6 +430,11 @@ VoiceOver and Safari 27.3.1 on macOS 27.3.1, and NVDA 2026.3.3 and JAWS
 | Long message, region emptied after 500ms | finished | finished | finished | finished |
 | Sent in the same task as a focus move | **lost** | heard | heard | heard |
 | Sent 150ms after a focus move | heard | heard | heard | heard |
+| `ariaNotify()`: high after normal | not run | interrupts | not run | not run |
+| `ariaNotify()`: normal after high | not run | interrupts | not run | not run |
+
+The last two rows were run in Safari on a separate page, before Part 5 was added. The rest
+of Part 5 hasn't been run.
 
 What they decided:
 
@@ -424,7 +443,9 @@ What they decided:
 - **Added periods stay.**
 - **`ariaNotify()` gets no repeat handling.** Repeats closer than 4 seconds were not
   tested.
-- **Priority made no audible difference** on any pairing.
+- **Priority made no audible difference** on any pairing when every message had the same
+  one. In Safari it made none when they were mixed either: a normal message cut off a
+  high one.
 - **The live region stays the default outside modals.** In Safari it lets the
   current message finish, and `ariaNotify()` does not.
 
