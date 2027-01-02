@@ -121,7 +121,7 @@
   </div>
   <p style="font-size:.85rem;color:var(--muted);margin:.6rem 0 0">
     Results are stored per browser. Speech rate matters here more than anywhere else in the
-    harness: Part 1 relies on the first message still being spoken when the second arrives,
+    harness: Parts 1 and 5 rely on the first message still being spoken when the second arrives,
     which a fast rate can defeat. Use your screen reader's default rate if you can, and
     record it either way.
   </p>
@@ -209,6 +209,24 @@ Three: "Three: free shipping unlocked."</div>
     </tr></thead><tbody></tbody></table>
   </section>
 
+  <section>
+    <h2>Part 5 — What does priority change?</h2>
+    <p style="font-size:.93rem">
+      Parts 1 and 2 give every message the same priority. These tests mix them, to find out
+      whether an urgent message cuts off an ordinary one, whether an ordinary message can
+      cut off an urgent one, and whether an urgent message jumps ahead of one that is
+      still waiting.
+    </p>
+    <p style="font-size:.93rem">
+      Each test starts with the <strong>long</strong> message from Part 1. The next one
+      arrives a second later, while the first is still being spoken. The live region rows
+      are there to compare with.
+    </p>
+    <table id="t-part5"><thead><tr>
+      <th>Question</th><th>Case</th><th>Result</th><th><span class="visually-hidden">Action</span></th>
+    </tr></thead><tbody></tbody></table>
+  </section>
+
   <div id="active"></div>
 </main>
 
@@ -250,8 +268,8 @@ Three: "Three: free shipping unlocked."</div>
 
   /* Faithful copy of writeMessage() in src/announce.ts for a registered region
    * and distinct messages (the repeat marker never applies here). */
-  function replaceWrite(el, message) {
-    el.setAttribute('aria-live', 'polite');
+  function replaceWrite(el, message, manners) {
+    el.setAttribute('aria-live', manners || 'polite');
     el.textContent = message;
     scheduleClear(el);
   }
@@ -390,7 +408,7 @@ Three: "Three: free shipping unlocked."</div>
     };
   });
 
-  /* Takes a test. A test runs a strategy, or (Parts 3 and 4) declares needsNotify itself. */
+  /* Takes a test. A test runs a strategy, or (Parts 3 to 5) declares needsNotify itself. */
   function supported(test) {
     var needs = test.strategy ? STRATEGIES[test.strategy].needsNotify : test.needsNotify;
     return !needs || HAS_NOTIFY;
@@ -592,6 +610,85 @@ Three: "Three: free shipping unlocked."</div>
     longCase('d-long-keep', 'Region never emptied', false),
     focusCase('d-focus-same', 'Sent in the same task as the focus move', 0),
     focusCase('d-focus-later', 'Sent 150ms after the focus move', 150)
+  ];
+
+  /* ---------------------------------------------------------------- *
+   * Part 5 — messages with different priorities. Same shape as Part 4.
+   * ---------------------------------------------------------------- */
+  var WAITING = 'Second message, normal priority.';
+  var URGENT = 'Third message, high priority.';
+
+  var PRIORITY_OPTIONS = [
+    ['queued', 'First finished, then second', 'waited', 'r-pass'],
+    ['cut', 'First cut off, then second', 'interrupted', 'r-warn'],
+    ['resumed', 'First paused for the second, then carried on', 'interrupted, then resumed', 'r-warn'],
+    ['first', 'Only the first', 'second lost', 'r-fail'],
+    ['second', 'Only the second', 'first lost', 'r-fail'],
+    ['none', 'Neither', 'silent', 'r-fail']
+  ];
+  var JUMP_OPTIONS = [
+    ['jumped', 'First finished, then third, then second', 'high went first', 'r-pass'],
+    ['order', 'First finished, then second, then third', 'in the order sent', 'r-warn'],
+    ['lost', 'One or more missing or cut off', 'message lost', 'r-fail'],
+    ['none', 'Nothing', 'silent', 'r-fail']
+  ];
+
+  function mixedCase(id, question, first, second) {
+    return {
+      id: id, needsNotify: true, question: question,
+      label: 'ariaNotify — ' + first + ', then ' + second,
+      mech: 'on click:\n  document.ariaNotify(<long first message>, { priority: "' + first + '" })\n' +
+        '  1000ms later: document.ariaNotify("' + SHORT + '", { priority: "' + second + '" })',
+      options: PRIORITY_OPTIONS,
+      setup: function () {
+        return function () {
+          notify(LONG, first);
+          window.setTimeout(function () { notify(SHORT, second); }, 1000);
+        };
+      }
+    };
+  }
+
+  function mixedRegionCase(id, question, first, second) {
+    return {
+      id: id, needsNotify: false, question: question,
+      label: 'Live region — ' + first + ', then ' + second,
+      mech: 'one region, as shipped; aria-live is set before each write\non click:\n  ' + first +
+        ': <long first message>\n  1000ms later, ' + second + ': "' + SHORT + '"',
+      options: PRIORITY_OPTIONS,
+      setup: function () {
+        var a = makeRegion('announce-this');
+        return function () {
+          replaceWrite(a, LONG, first);
+          window.setTimeout(function () { replaceWrite(a, SHORT, second); }, 1000);
+        };
+      }
+    };
+  }
+
+  var URGENT_LAST = 'Urgent after ordinary';
+  var URGENT_FIRST = 'Ordinary after urgent';
+  var PRIORITY_TESTS = [
+    mixedCase('p-normal-high', URGENT_LAST, 'normal', 'high'),
+    mixedRegionCase('p-polite-assertive', URGENT_LAST, 'polite', 'assertive'),
+    mixedCase('p-high-normal', URGENT_FIRST, 'high', 'normal'),
+    mixedRegionCase('p-assertive-polite', URGENT_FIRST, 'assertive', 'polite'),
+    {
+      id: 'p-jump', needsNotify: true, question: 'Jumping ahead',
+      label: 'ariaNotify — high, while a normal one is waiting',
+      // Sent 200ms apart, because NVDA can drop notifications sent together.
+      mech: 'on click:\n  document.ariaNotify(<long first message>, { priority: "normal" })\n' +
+        '  1000ms later: document.ariaNotify("' + WAITING + '", { priority: "normal" })\n' +
+        '  1200ms later: document.ariaNotify("' + URGENT + '", { priority: "high" })',
+      options: JUMP_OPTIONS,
+      setup: function () {
+        return function () {
+          notify(LONG, 'normal');
+          window.setTimeout(function () { notify(WAITING, 'normal'); }, 1000);
+          window.setTimeout(function () { notify(URGENT, 'high'); }, 1200);
+        };
+      }
+    }
   ];
 
   /* The option a tester picked, or undefined. */
@@ -964,10 +1061,11 @@ Three: "Three: free shipping unlocked."</div>
     return box;
   }
 
-  function renderPart4() {
-    var body = document.querySelector('#t-part4 tbody');
+  /* Parts 4 and 5, whose tests have the same shape. */
+  function renderDetails(table, tests) {
+    var body = document.querySelector(table + ' tbody');
     body.textContent = '';
-    DETAIL_TESTS.forEach(function (t) {
+    tests.forEach(function (t) {
       var v = detailVerdict(t);
       var tr = document.createElement('tr');
       if (t.id === activeId) tr.className = 'current';
@@ -979,6 +1077,9 @@ Three: "Three: free shipping unlocked."</div>
     });
   }
 
+  function renderPart4() { renderDetails('#t-part4', DETAIL_TESTS); }
+  function renderPart5() { renderDetails('#t-part5', PRIORITY_TESTS); }
+
   function renderDetail(t) {
     return panel(t.question + ' — ' + t.label, t.mech, function () {
       var fire;
@@ -988,7 +1089,7 @@ Three: "Three: free shipping unlocked."</div>
     }, function (fs) {
       fs.appendChild(radioRow('qd', 'Result:', t.options, (results[t.id] || {}).verdict, function (v) {
         results[t.id] = { verdict: v };
-        save(); renderPart4();
+        save(); renderPart4(); renderPart5();
       }));
     });
   }
@@ -1007,7 +1108,7 @@ Three: "Three: free shipping unlocked."</div>
     var q = QUEUE_TESTS.filter(function (t) { return t.id === activeId; })[0];
     var b = BURST_TESTS.filter(function (t) { return t.id === activeId; })[0];
     var m = MODAL_TESTS.filter(function (t) { return t.id === activeId; })[0];
-    var d = DETAIL_TESTS.filter(function (t) { return t.id === activeId; })[0];
+    var d = DETAIL_TESTS.concat(PRIORITY_TESTS).filter(function (t) { return t.id === activeId; })[0];
     var t = q || b || m || d;
     if (t && !supported(t)) {
       host.textContent = 'This browser does not implement ariaNotify(), so ' +
@@ -1079,6 +1180,44 @@ Three: "Three: free shipping unlocked."</div>
           'announcement made alongside one is at risk on this pairing.'
         : '**Focus:** neither message was heard, but nothing here shows that ariaNotify() is spoken ' +
           'without a focus move. Run the repeat case before blaming focus.');
+    }
+    return out;
+  }
+
+  /* The same for Part 5. */
+  function priorityReadings() {
+    var out = [];
+    var v = function (id) { return (results['p-' + id] || {}).verdict; };
+    var interrupts = function (x) { return x === 'cut' || x === 'resumed'; };
+
+    var urgent = v('normal-high');
+    if (interrupts(urgent)) {
+      out.push('**High after normal:** a high-priority message interrupted the normal one being spoken' +
+        (urgent === 'resumed' ? ', which then carried on.' : '.'));
+    } else if (urgent === 'queued') {
+      out.push('**High after normal:** a high-priority message waited for the normal one to finish.');
+    }
+
+    var ordinary = v('high-normal');
+    if (interrupts(ordinary)) {
+      out.push('**Normal after high:** a normal message interrupted a high-priority one, so high ' +
+        'priority does not protect an urgent message on this pairing.');
+    } else if (ordinary === 'queued') {
+      out.push('**Normal after high:** a normal message waited for the high-priority one to finish.');
+    }
+
+    var jump = v('jump');
+    if (jump === 'jumped') {
+      out.push('**Jumping ahead:** a high-priority message was spoken before a normal one that was already waiting.');
+    } else if (jump === 'order') {
+      out.push('**Jumping ahead:** a high-priority message waited behind a normal one sent before it.');
+    }
+
+    var pairs = [[urgent, v('polite-assertive')], [ordinary, v('assertive-polite')]];
+    if (pairs.every(function (p) { return p[0] && p[1]; })) {
+      out.push(pairs.every(function (p) { return p[0] === p[1]; })
+        ? '**Compared with a live region:** both mixed cases gave the same result as the live region.'
+        : '**Compared with a live region:** ariaNotify() and the live region gave different results.');
     }
     return out;
   }
@@ -1230,6 +1369,15 @@ Three: "Three: free shipping unlocked."</div>
     });
 
     detailReadings().forEach(function (text) { out.push('', text); });
+
+    out.push('', '### Part 5 — mixed priorities', '');
+    out.push('| Question | Case | Result |', '|---|---|---|');
+    PRIORITY_TESTS.forEach(function (t) {
+      var v = detailVerdict(t);
+      out.push('| ' + t.question + ' | ' + t.label + ' | ' +
+        (v ? v[2] : supported(t) ? 'not run' : 'unsupported') + ' |');
+    });
+    priorityReadings().forEach(function (text) { out.push('', text); });
     return out.join('\n');
   }
 
@@ -1255,6 +1403,7 @@ Three: "Three: free shipping unlocked."</div>
   renderPart2();
   renderPart3();
   renderPart4();
+  renderPart5();
   renderActive();
 })();
 </script>

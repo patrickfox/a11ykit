@@ -188,6 +188,42 @@ describe('announcement burst rig', () => {
     ]);
   });
 
+  test.each([
+    ['p-normal-high', [[0, 'First', 'normal'], [1000, 'Second', 'high']]],
+    ['p-high-normal', [[0, 'First', 'high'], [1000, 'Second', 'normal']]],
+    ['p-jump', [[0, 'First', 'normal'], [1000, 'Second', 'normal'], [1200, 'Third', 'high']]]
+  ])('%s sends messages with mixed priorities', (id, expected) => {
+    const rig = openRig(id);
+    rig.fire();
+    rig.advance(5000);
+
+    expect(rig.sent.map((s) => [s.at, s.message.split(' ')[0], s.priority])).toEqual(expected);
+  });
+
+  test.each([
+    ['p-polite-assertive', 'polite', 'assertive'],
+    ['p-assertive-polite', 'assertive', 'polite']
+  ])('%s changes the live region between messages', (id, first, second) => {
+    const rig = openRig(id);
+    const region = rig.doc.getElementById('announce-this')!;
+    const state = () => [region.getAttribute('aria-live'), region.textContent!.split(' ')[0]];
+
+    rig.fire();
+    expect(state()).toEqual([first, 'First']);
+    rig.advance(1000);
+    expect(state()).toEqual([second, 'Second']);
+    expect(rig.sent).toEqual([]);
+  });
+
+  test('a mixed priority verdict is saved and reaches its table and the report', () => {
+    const rig = openRig('p-high-normal');
+    rig.pick('cut');
+
+    expect(rig.stored()).toEqual({ 'p-high-normal': { verdict: 'cut' } });
+    expect(rig.doc.querySelector('#t-part5 tr.current')!.textContent).toContain('interrupted');
+    expect(rig.report()).toContain('| ariaNotify — high, then normal | interrupted |');
+  });
+
   test('cases that need ariaNotify() are disabled where it is not supported', () => {
     const rig = openRig(undefined, { notify: false });
     const state = (id: string) =>
@@ -195,12 +231,14 @@ describe('announcement burst rig', () => {
 
     for (const id of [
       'b-notifyJoin50-0', 'b-notifyJoin100-50', 'd-join-plain', 'd-join-periods',
-      'd-repeat', 'd-focus-same', 'd-focus-later'
+      'd-repeat', 'd-focus-same', 'd-focus-later', 'p-normal-high', 'p-high-normal', 'p-jump'
     ]) {
       expect([id, state(id)]).toEqual([id, true]);
     }
     expect(state('d-long-clear')).toBe(false);
     expect(state('d-long-keep')).toBe(false);
+    expect(state('p-polite-assertive')).toBe(false);
+    expect(state('p-assertive-polite')).toBe(false);
   });
 
   test('a new verdict is saved and reaches the report', () => {
@@ -225,7 +263,7 @@ describe('announcement burst rig', () => {
       const verdicts = Object.fromEntries(
         Object.entries(saved).map(([id, verdict]) => [`d-${id}`, { verdict }])
       );
-      return openRig(undefined, { saved: verdicts }).report().split('### Part 4')[1];
+      return openRig(undefined, { saved: verdicts }).report().split('### Part 4')[1].split('### Part 5')[0];
     };
 
     test.each([
@@ -259,6 +297,39 @@ describe('announcement burst rig', () => {
       [{ 'focus-same': 'none', 'focus-later': 'none', repeat: 'none' }, ['neither message', 'Run the repeat case']]
     ])('%j', (saved, expected) => {
       const lines = reading(saved as Record<string, string>)
+        .split('\n')
+        .filter((line) => line.startsWith('**'));
+
+      expect(lines).toHaveLength(expected.length);
+      (expected as string[]).forEach((text, i) => expect(lines[i]).toContain(text));
+    });
+
+    test.each([
+      [{}, []],
+      [{ 'normal-high': 'cut' }, ['interrupted the normal one']],
+      [{ 'normal-high': 'resumed' }, ['then carried on']],
+      [{ 'normal-high': 'queued' }, ['waited for the normal one']],
+      [{ 'high-normal': 'cut' }, ['does not protect']],
+      [{ 'high-normal': 'queued' }, ['waited for the high-priority one']],
+      [{ jump: 'jumped' }, ['spoken before']],
+      [{ jump: 'order' }, ['waited behind']],
+      // Nothing to say about priority when a message was lost.
+      [{ 'normal-high': 'second', 'high-normal': 'none', jump: 'lost' }, []],
+      [
+        { 'normal-high': 'cut', 'polite-assertive': 'cut', 'high-normal': 'queued', 'assertive-polite': 'queued' },
+        ['interrupted', 'waited', 'same result']
+      ],
+      [
+        { 'normal-high': 'cut', 'polite-assertive': 'cut', 'high-normal': 'cut', 'assertive-polite': 'queued' },
+        ['interrupted', 'does not protect', 'different results']
+      ]
+    ])('mixed priorities: %j', (saved, expected) => {
+      const verdicts = Object.fromEntries(
+        Object.entries(saved).map(([id, verdict]) => [`p-${id}`, { verdict }])
+      );
+      const lines = openRig(undefined, { saved: verdicts })
+        .report()
+        .split('### Part 5')[1]
         .split('\n')
         .filter((line) => line.startsWith('**'));
 
